@@ -19,7 +19,7 @@ var dirSteps = map[Dir]image.Point{
 }
 
 // Route knows the shortest way from every tile to its nearest end point, moving
-// up, down, left and right around blocked tiles. All walkers on a map share one
+// up, down, left and right along the sprite path and around blocked tiles. All walkers on a map share one
 // Route, so changing it redirects every one of them at their next tile.
 type Route struct {
 	ends    []image.Point
@@ -33,7 +33,7 @@ type Route struct {
 func NewRoute(level *Level) *Route {
 	r := &Route{ends: level.Ends}
 	for i := range r.blocked {
-		r.blocked[i] = level.solid(tileAt(i))
+		r.blocked[i] = !level.board.SpritePath(tileAt(i))
 	}
 	r.recalculate()
 	return r
@@ -48,8 +48,8 @@ func (r *Route) SetBlocked(p image.Point, blocked bool) {
 	r.recalculate()
 }
 
-// Blocked reports whether walkers have to go around p. Everything off the map is
-// blocked.
+// Blocked reports whether walkers have to go around p. Everything that is not a
+// sprite path to begin with is blocked, and so is everything off the map.
 func (r *Route) Blocked(p image.Point) bool {
 	return !onMap(p) || r.blocked[tileIndex(p)]
 }

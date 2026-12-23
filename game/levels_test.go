@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -19,6 +20,16 @@ func writeLevel(t *testing.T, dir, file string, level Level) {
 	if err := os.WriteFile(filepath.Join(dir, file), data, 0o644); err != nil {
 		t.Fatalf("failed to write level file: %v", err)
 	}
+}
+
+// shippedTiles loads the tile properties that the shipped maps use.
+func shippedTiles(t *testing.T) TileSet {
+	t.Helper()
+	set, err := loadTileSet(filepath.Join(shippedLevelsDir, tilesFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set
 }
 
 func filledLayer(size, tile int) []int {
@@ -61,13 +72,23 @@ func TestInitLevels_ShippedMaps(t *testing.T) {
 }
 
 func TestInitLevels_MissingFile(t *testing.T) {
-	valid := Level{Name: "ok", Layers: [][]int{filledLayer(tilesPerLayer, 1)}}
-
-	for _, present := range []string{startLevelFile, nextLevelFile} {
+	files := []string{tilesFile, startLevelFile, nextLevelFile}
+	for _, missing := range files {
 		dir := t.TempDir()
-		writeLevel(t, dir, present, valid)
-		if _, err := InitLevels(dir); err == nil {
-			t.Fatalf("expected an error when only %s exists, got nil", present)
+		for _, file := range files {
+			if file == missing {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(shippedLevelsDir, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, file), data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := InitLevels(dir); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("without %s: got error %v, want a missing file", missing, err)
 		}
 	}
 }
@@ -77,7 +98,7 @@ func TestLoadLevel_InvalidJSON(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{invalid json}"), 0o644); err != nil {
 		t.Fatalf("failed to write level file: %v", err)
 	}
-	if _, err := loadLevel(path); err == nil {
+	if _, err := loadLevel(path, testTiles); err == nil {
 		t.Fatal("expected an error for invalid JSON, got nil")
 	}
 }
@@ -88,13 +109,14 @@ func TestLoadLevel_InvalidLayers(t *testing.T) {
 		"short layer":   {filledLayer(tilesPerLayer-1, 1)},
 		"long layer":    {filledLayer(tilesPerLayer, 1), filledLayer(tilesPerLayer+1, 1)},
 		"negative tile": {filledLayer(tilesPerLayer, -1)},
+		"unknown tile":  {filledLayer(tilesPerLayer, 3)},
 	}
 
 	for name, layers := range tests {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			writeLevel(t, dir, "level.json", Level{Name: name, Layers: layers})
-			if _, err := loadLevel(filepath.Join(dir, "level.json")); err == nil {
+			if _, err := loadLevel(filepath.Join(dir, "level.json"), testTiles); err == nil {
 				t.Fatal("expected an error, got nil")
 			}
 		})

@@ -1,0 +1,43 @@
+{
+    "tiles": [
+        {
+            "name": "grass",
+            "sprites": [218, 219, 243, 244],
+            "spritePath": false,
+            "canBecomeSpritePath": true,
+            "traversable": true
+        },
+        {
+            "name": "dirt path",
+            "sprites": [
+                192, 193, 195, 196, 197,
+                221, 222,
+                242, 245, 247,
+                267, 268, 270
+            ],
+            "spritePath": true,
+            "canBecomeSpritePath": false,
+            "traversable": true
+        },
+        {
+            "name": "house",
+            "sprites": [
+                26, 27, 28, 29, 30, 31,
+                51, 52, 53, 54, 55, 56,
+                76, 77, 78, 79, 80, 81,
+                101, 102, 103, 104, 105, 106,
+                126, 127, 128, 129, 130, 131
+            ],
+            "spritePath": false,
+            "canBecomeSpritePath": false,
+            "traversable": false
+        },
+        {
+            "name": "flowers",
+            "sprites": [303],
+            "spritePath": false,
+            "canBecomeSpritePath": false,
+            "traversable": false
+        }
+    ]
+}

@@ -6,15 +6,30 @@ import (
 	"testing"
 )
 
-const testWall = 9
+const (
+	testFloor = 1
+	testGrass = 2
+	testWall  = 9
+)
+
+var testTiles = TileSet{
+	testFloor: {Name: "floor", SpritePath: true, Traversable: true},
+	testGrass: {Name: "grass", CanBecomeSpritePath: true, Traversable: true},
+	testWall:  {Name: "wall"},
+}
 
 // testLevel is an open map with walls on the given tiles.
 func testLevel(ends []image.Point, walls ...image.Point) *Level {
-	layer := filledLayer(tilesPerLayer, 1)
+	layer := filledLayer(tilesPerLayer, testFloor)
 	for _, w := range walls {
 		layer[tileIndex(w)] = testWall
 	}
-	return &Level{Layers: [][]int{layer}, SolidTiles: []int{testWall}, Ends: ends}
+	layers := [][]int{layer}
+	board, err := NewBoard(layers, testTiles)
+	if err != nil {
+		panic(err)
+	}
+	return &Level{Layers: layers, Ends: ends, board: board}
 }
 
 // column returns the tiles of column x from y0 to y1.
@@ -74,6 +89,44 @@ func TestRoute_AroundWalls(t *testing.T) {
 	}
 }
 
+func TestRoute_KeepsToSpritePath(t *testing.T) {
+	// Grass is traversable, but the only way through it is one floor tile.
+	level := testLevel([]image.Point{{X: 10, Y: 0}})
+	for _, p := range column(5, 0, mapHeight-2) {
+		level.Layers[0][tileIndex(p)] = testGrass
+	}
+	if err := level.init(testTiles); err != nil {
+		t.Fatal(err)
+	}
+
+	r := NewRoute(level)
+	if got, steps := follow(t, r, image.Pt(0, 0)); got != level.Ends[0] || steps != 10+2*(mapHeight-1) {
+		t.Fatalf("got %v in %d steps", got, steps)
+	}
+}
+
+func TestToggleBlocked_OnlySpritePath(t *testing.T) {
+	path, grass := image.Pt(7, 10), image.Pt(0, 0)
+	levels, err := InitLevels(shippedLevelsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &Game{levels: levels, route: NewRoute(levels.current)}
+
+	g.toggleBlocked(path)
+	if !g.route.Blocked(path) {
+		t.Error("path tile was not blocked")
+	}
+	g.toggleBlocked(path)
+	if g.route.Blocked(path) {
+		t.Error("path tile was not opened again")
+	}
+	g.toggleBlocked(grass)
+	if !g.route.Blocked(grass) {
+		t.Error("grass was opened to walkers")
+	}
+}
+
 func TestRoute_ChangesDuringLevel(t *testing.T) {
 	start, end := image.Pt(0, 0), image.Pt(10, 0)
 	gap := image.Pt(5, mapHeight-1)
@@ -104,8 +157,9 @@ func TestRoute_ChangesDuringLevel(t *testing.T) {
 }
 
 func TestRoute_ShippedMaps(t *testing.T) {
+	set := shippedTiles(t)
 	for _, file := range []string{startLevelFile, nextLevelFile} {
-		level, err := loadLevel(filepath.Join(shippedLevelsDir, file))
+		level, err := loadLevel(filepath.Join(shippedLevelsDir, file), set)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +197,7 @@ func TestLoadLevel_InvalidPoints(t *testing.T) {
 			level := testLevel(tt.ends, wall)
 			level.Starts = tt.starts
 			writeLevel(t, dir, "level.json", *level)
-			if _, err := loadLevel(filepath.Join(dir, "level.json")); err == nil {
+			if _, err := loadLevel(filepath.Join(dir, "level.json"), testTiles); err == nil {
 				t.Fatal("expected an error, got nil")
 			}
 		})

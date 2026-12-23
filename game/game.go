@@ -18,7 +18,6 @@ type Mode int
 
 // Game represents the game state and logic.
 type Game struct {
-	board   *Board
 	input   *Input
 	levels  *Levels
 	sprites *Sprites
@@ -41,7 +40,6 @@ var (
 const (
 	screenWidth  = 240
 	screenHeight = 240
-	boardSize    = 4
 
 	// The adventurer starts on the path below the house.
 	playerStartX = 114
@@ -84,11 +82,6 @@ func NewGame() (*Game, error) {
 		return nil, err
 	}
 
-	g.board, err = NewBoard(boardSize)
-	if err != nil {
-		return nil, err
-	}
-
 	g.sprites, err = InitSprites()
 	if err != nil {
 		return nil, err
@@ -108,10 +101,10 @@ func (g *Game) startLevel() {
 	g.walkers = NewWalkers(g.levels.current.Starts)
 }
 
-// toggleBlocked blocks or opens a tile during play. Tiles the level itself makes
-// solid stay that way.
+// toggleBlocked blocks or opens a sprite path tile during play. Other tiles
+// stay blocked.
 func (g *Game) toggleBlocked(tile image.Point) {
-	if onMap(tile) && !g.levels.current.solid(tile) {
+	if g.levels.current.board.SpritePath(tile) {
 		g.route.SetBlocked(tile, !g.route.Blocked(tile))
 	}
 }
@@ -158,26 +151,7 @@ func (g *Game) Update() error {
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
-	w := tilesImage.Bounds().Dx()
-	tileXCount := w / tileSize
-
-	// Draw each tile with each DrawImage call.
-	// As the source images of all DrawImage calls are always same,
-	// this rendering is done very efficiently.
-	// For more detail, see https://pkg.go.dev/github.com/hajimehoshi/ebiten/v2#Image.DrawImage
-	const xCount = screenWidth / tileSize
-	// TODO wtf levels array
-	for _, l := range g.levels.current.Layers {
-		for i, t := range l {
-			op := &ebiten.DrawImageOptions{}
-			op.GeoM.Translate(float64((i%xCount)*tileSize), float64((i/xCount)*tileSize))
-
-			sx := (t % tileXCount) * tileSize
-			sy := (t / tileXCount) * tileSize
-			screen.DrawImage(tilesImage.SubImage(image.Rect(sx, sy, sx+tileSize, sy+tileSize)).(*ebiten.Image), op)
-		}
-	}
-
+	g.levels.current.board.Draw(screen)
 	g.drawBlockedTiles(screen)
 
 	for _, w := range g.walkers {
@@ -192,7 +166,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 func (g *Game) drawBlockedTiles(screen *ebiten.Image) {
 	for i := range tilesPerLayer {
 		p := tileAt(i)
-		if g.route.Blocked(p) && !g.levels.current.solid(p) {
+		if g.route.Blocked(p) && g.levels.current.board.SpritePath(p) {
 			vector.FillRect(screen, float32(p.X*tileSize), float32(p.Y*tileSize), tileSize, tileSize, color.RGBA{A: 160}, false)
 		}
 	}
