@@ -102,6 +102,7 @@ func (g *Game) startLevel() {
 	g.ground = NewGround(g.levels.current)
 	g.units = NewUnits(g.entities.units[startUnit], g.levels.current.Starts)
 	g.player.army = Army{}
+	NewCrowd(g.levels.current.board, g.player, g.units)
 }
 
 // toggleBlocked blocks or opens a sprite path tile during play. Other tiles

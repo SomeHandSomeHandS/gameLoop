@@ -13,9 +13,9 @@ const (
 )
 
 var testTiles = TileSet{
-	testFloor: {Name: "floor", SpritePath: true, Traversable: true},
-	testGrass: {Name: "grass", CanBecomeSpritePath: true, Traversable: true},
-	testWall:  {Name: "wall"},
+	testFloor: {Name: "floor", SpritePath: true, Traversable: true, Capacity: defaultCapacity},
+	testGrass: {Name: "grass", CanBecomeSpritePath: true, Traversable: true, Capacity: defaultCapacity},
+	testWall:  {Name: "wall", Capacity: defaultCapacity},
 }
 
 // testLevel is an open map with walls on the given tiles.

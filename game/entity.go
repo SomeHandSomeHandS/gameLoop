@@ -32,17 +32,19 @@ const (
 	SizeVeryLarge
 )
 
-// sizes gives each Size its name in the entities file and how much its art is
-// scaled when drawn.
+// sizes gives each Size its name in the entities file, how much its art is
+// scaled when drawn, and how much of a tile's capacity it takes up. Keep space to
+// multiples of 0.25, which add up without rounding errors.
 var sizes = map[Size]struct {
 	name  string
 	scale float64
+	space float64
 }{
-	SizeVerySmall: {"very small", 0.5},
-	SizeSmall:     {"small", 0.75},
-	SizeMedium:    {"medium", 1},
-	SizeLarge:     {"large", 1.5},
-	SizeVeryLarge: {"very large", 2},
+	SizeVerySmall: {"very small", 0.5, 0.5},
+	SizeSmall:     {"small", 0.75, 0.75},
+	SizeMedium:    {"medium", 1, 1},
+	SizeLarge:     {"large", 1.5, 1.5},
+	SizeVeryLarge: {"very large", 2, 2},
 }
 
 func (s Size) String() string {
@@ -67,6 +69,10 @@ func (s Size) scale() float64 {
 	return sizes[s].scale
 }
 
+func (s Size) space() float64 {
+	return sizes[s].space
+}
+
 // Stats are what an entity is capable of. Only Speed and Size affect the
 // game so far.
 type Stats struct {
@@ -87,6 +93,10 @@ type Entity struct {
 	Stats
 
 	sprites *Sprites
+
+	// crowd is everyone that the entity shares the map's tiles with. Without one,
+	// there is always room.
+	crowd *Crowd
 
 	// x and y are the top-left corner of the sprite's frame, in screen pixels,
 	// before scaling it to the entity's size.
@@ -121,6 +131,10 @@ func (e *Entity) feet() (x, y float64) {
 func (e *Entity) tile() image.Point {
 	x, y := e.feet()
 	return image.Pt(int(x)/tileSize, int(y-1)/tileSize)
+}
+
+func (e *Entity) entity() *Entity {
+	return e
 }
 
 // Animate advances the animation by one tick, starting over from the first frame

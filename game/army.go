@@ -77,12 +77,12 @@ func (a *Army) update(leader *Adventurer, route, ground *Route) {
 // follow lines the units up from the leader, one tile apart. side is 1 for the
 // way the leader is heading and -1 for the opposite way.
 func (a *Army) follow(leader *Adventurer, ground *Route, side int) {
-	center := leader.tile()
+	center := leader.lineStart()
 	toSide := dirSteps[leader.heading].Mul(side)
 	taken := map[image.Point]bool{center: true}
 	for i, u := range a.units {
 		place := center.Add(toSide.Mul(i + 1))
-		goal := nearestTile(place, toSide, u.reachable(ground), taken)
+		goal := nearestTile(place, toSide, u.reachable(ground), taken, u.fullTiles(true))
 		taken[goal] = true
 
 		toGoal := ground.To(goal)
@@ -97,14 +97,14 @@ func (a *Army) follow(leader *Adventurer, ground *Route, side int) {
 }
 
 // nearestTile returns the tile closest to place that reachable has a way to and
-// that isn't taken, as the line can run into a house or off the map. Among equally close
-// tiles it picks the one furthest toward toSide. If there is none, it returns
-// place.
-func nearestTile(place, toSide image.Point, reachable *Route, taken map[image.Point]bool) image.Point {
+// that isn't taken or full, as the line can run into a house or off the map. Among
+// equally close tiles it picks the one furthest toward toSide. If there is none, it
+// returns place.
+func nearestTile(place, toSide image.Point, reachable *Route, taken map[image.Point]bool, full [tilesPerLayer]bool) image.Point {
 	best, bestDistance, bestSide := place, math.MaxInt, 0
 	for i := range tilesPerLayer {
 		p := tileAt(i)
-		if taken[p] || reachable.stepsFrom(p) == unreachable {
+		if taken[p] || full[i] || reachable.stepsFrom(p) == unreachable {
 			continue
 		}
 		d := p.Sub(place)

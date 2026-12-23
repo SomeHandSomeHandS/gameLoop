@@ -15,6 +15,9 @@ type Board struct {
 // NewBoard combines a map's layers into tiles and looks up their properties.
 func NewBoard(layers [][]int, set TileSet) (*Board, error) {
 	b := &Board{}
+	for i := range b.tiles {
+		b.tiles[i].Capacity = defaultCapacity
+	}
 	for i, layer := range layers {
 		if len(layer) != tilesPerLayer {
 			return nil, fmt.Errorf("layer %d has %d tiles, want %d", i, len(layer), tilesPerLayer)

@@ -1,6 +1,9 @@
 package game
 
-import "math"
+import (
+	"image"
+	"math"
+)
 
 // Adventurer is an entity that a player controls. It leads exactly one army.
 type Adventurer struct {
@@ -9,6 +12,8 @@ type Adventurer struct {
 	// heading is the direction last walked in. Unlike facing it can be up or down,
 	// so the army knows where behind and in front are.
 	heading Dir
+	// waiting is set while the adventurer is held up by a full tile ahead.
+	waiting bool
 
 	army Army
 }
@@ -39,6 +44,20 @@ func (a *Adventurer) Command(c Command) {
 // the way to the level's end points, and ground is where units can follow.
 func (a *Adventurer) LeadArmy(route, ground *Route) {
 	a.army.update(a, route, ground)
+}
+
+// occupied returns the tile that the adventurer stands on.
+func (a *Adventurer) occupied() [2]image.Point {
+	return [2]image.Point{a.tile(), a.tile()}
+}
+
+// lineStart returns the tile that the army lines up from. If the adventurer is
+// waiting to get onto a full tile, it is that one, so that its army clears it.
+func (a *Adventurer) lineStart() image.Point {
+	if a.waiting {
+		return a.tile().Add(dirSteps[a.heading])
+	}
+	return a.tile()
 }
 
 // reaches reports whether u is close enough to recruit.

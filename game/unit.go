@@ -44,7 +44,8 @@ func (u *Unit) Halt() {
 
 // Update moves the unit one tick along the route. It looks up the way again at
 // every tile, so it follows any change to the route. It waits where it is at an
-// end point or when there is no way through, and sets off again if that changes.
+// end point, when there is no way through or when the next tile is full, and sets
+// off again if that changes.
 func (u *Unit) Update(route *Route) {
 	u.walk(route, u.Speed)
 }
@@ -59,7 +60,7 @@ func (u *Unit) walk(route *Route, speed float64) {
 	x, y := unitPosition(u.to)
 	if u.x == x && u.y == y {
 		u.from = u.to
-		dir, ok := route.Next(u.to, u.heading)
+		dir, ok := u.nextStep(route)
 		if !ok {
 			u.moving = false
 			return
@@ -78,6 +79,28 @@ func (u *Unit) walk(route *Route, speed float64) {
 	u.moving = true
 	u.x = approach(u.x, x, speed)
 	u.y = approach(u.y, y, speed)
+}
+
+// nextStep returns the direction to walk from the tile that the unit stands on. It
+// goes around tiles filled by entities that are standing still, which can mean
+// heading for another end point. If they leave no way at all, it goes as far along
+// the route as it can. It returns false if the unit has to stay where it is.
+func (u *Unit) nextStep(route *Route) (Dir, bool) {
+	full := u.fullTiles(true)
+	// It is already here, so it doesn't matter if nobody else fits.
+	full[tileIndex(u.to)] = false
+	around := route.avoiding(full)
+	dir, ok := around.Next(u.to, u.heading)
+	if !ok && around.stepsFrom(u.to) != 0 {
+		dir, ok = route.Next(u.to, u.heading)
+	}
+	return dir, ok && u.fits(u.to.Add(dirSteps[dir]))
+}
+
+// occupied returns both the tile that the unit is leaving and the one it is
+// walking to, so that there is room for it whether it carries on or turns back.
+func (u *Unit) occupied() [2]image.Point {
+	return [2]image.Point{u.from, u.to}
 }
 
 // unitPosition returns where to draw a sprite's frame for it to stand on tile.

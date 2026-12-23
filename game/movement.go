@@ -8,16 +8,19 @@ const (
 	bodyUp    = 23
 )
 
-// Walk moves the adventurer one tick in dir, stopping at the screen edges.
+// Walk moves the adventurer one tick in dir, stopping at the screen edges
+// and in front of full tiles.
 // If walking is false the adventurer stands still.
 func (a *Adventurer) Walk(dir Dir, walking bool) {
 	a.moving = walking
+	a.waiting = false
 	if !walking {
 		return
 	}
 
 	a.heading = dir
 	speed := a.Speed
+	x, y, tile := a.x, a.y, a.tile()
 	switch dir {
 	case DirUp:
 		a.y -= speed
@@ -38,4 +41,9 @@ func (a *Adventurer) Walk(dir Dir, walking bool) {
 	scale := a.Size.scale()
 	a.x = min(max(a.x, bodyLeft*scale-feetX), screenWidth-bodyRight*scale-feetX)
 	a.y = min(max(a.y, bodyUp*scale-feetY), screenHeight-feetY)
+
+	if a.tile() != tile && !a.fits(a.tile()) {
+		a.x, a.y = x, y
+		a.moving, a.waiting = false, true
+	}
 }
