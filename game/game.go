@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"image/color"
 	"log"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/examples/resources/images"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 type Mode int
@@ -21,6 +23,8 @@ type Game struct {
 	levels  *Levels
 	sprites *Sprites
 	player  *Player
+	route   *Route
+	walkers []*Walker
 
 	mode          Mode
 	gameOverCount int
@@ -93,12 +97,30 @@ func NewGame() (*Game, error) {
 	spriteImage = g.sprites.spriteImage
 
 	g.player = NewPlayer(playerStartX, playerStartY)
+	g.startLevel()
 
 	return g, nil
 }
 
+// startLevel puts the current level's walkers on their start points.
+func (g *Game) startLevel() {
+	g.route = NewRoute(g.levels.current)
+	g.walkers = NewWalkers(g.levels.current.Starts)
+}
+
+// toggleBlocked blocks or opens a tile during play. Tiles the level itself makes
+// solid stay that way.
+func (g *Game) toggleBlocked(tile image.Point) {
+	if onMap(tile) && !g.levels.current.solid(tile) {
+		g.route.SetBlocked(tile, !g.route.Blocked(tile))
+	}
+}
+
 func (g *Game) Update() error {
 	g.player.Update()
+	for _, w := range g.walkers {
+		w.Animate()
+	}
 
 	switch g.mode {
 	case ModeTitle:
@@ -114,11 +136,20 @@ func (g *Game) Update() error {
 
 		if g.isKeyJustPressed() {
 			// update game state and layers
+			previous := g.levels.current
 			g.levels.setLevel()
-
+			if g.levels.current != previous {
+				g.startLevel()
+			}
+		}
+		if tile, ok := blockedTileClick(); ok {
+			g.toggleBlocked(tile)
 		}
 		// update game state
 		g.player.Walk(g.input.Dir())
+		for _, w := range g.walkers {
+			w.Update(g.route)
+		}
 
 	case ModeGameOver:
 		return ebiten.Termination
@@ -147,9 +178,24 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		}
 	}
 
+	g.drawBlockedTiles(screen)
+
+	for _, w := range g.walkers {
+		w.Draw(screen, g.sprites)
+	}
 	g.player.Draw(screen, g.sprites)
 
 	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f", ebiten.ActualTPS()))
+}
+
+// drawBlockedTiles shades the tiles that were blocked during play.
+func (g *Game) drawBlockedTiles(screen *ebiten.Image) {
+	for i := range tilesPerLayer {
+		p := tileAt(i)
+		if g.route.Blocked(p) && !g.levels.current.solid(p) {
+			vector.FillRect(screen, float32(p.X*tileSize), float32(p.Y*tileSize), tileSize, tileSize, color.RGBA{A: 160}, false)
+		}
+	}
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
