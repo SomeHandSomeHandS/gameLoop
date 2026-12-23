@@ -16,8 +16,8 @@ func TestAnimationFrameAt(t *testing.T) {
 }
 
 func TestFramesMatchSpriteSheet(t *testing.T) {
-	s := &Sprites{}
-	if err := s.init("../adventurer_sprite_sheet_v1.1.png"); err != nil {
+	s, err := loadSprites("../adventurer_sprite_sheet_v1.1.png")
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -32,7 +32,7 @@ func TestFramesMatchSpriteSheet(t *testing.T) {
 }
 
 func TestPlayerRestartsAnimationWhenMovingChanges(t *testing.T) {
-	p := NewPlayer(0, 0)
+	p := NewPlayer(testAdventurer, 0, 0)
 	for i := 0; i < 20; i++ {
 		p.Update()
 	}

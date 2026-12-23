@@ -1,16 +1,11 @@
 package game
 
-// walkSpeed is how far the adventurer moves per tick, in screen pixels.
-const walkSpeed = 1.5
-
-// The adventurer's body is smaller than the sprite's frame, so the frame may
-// hang over the screen edge by its empty margin. These limits keep the body on
-// screen whichever way it faces.
+// The adventurer's body is smaller than the sprite's frame. These are how far it
+// reaches from the middle of its feet at medium size, whichever way it faces.
 const (
-	playerMinX = -4
-	playerMaxX = screenWidth - 25
-	playerMinY = -9
-	playerMaxY = screenHeight - 32
+	bodyLeft  = 10
+	bodyRight = 11
+	bodyUp    = 23
 )
 
 // Walk moves the adventurer one tick in dir, stopping at the screen edges.
@@ -21,20 +16,25 @@ func (p *Player) Walk(dir Dir, walking bool) {
 		return
 	}
 
+	speed := p.adventurer.Speed
 	switch dir {
 	case DirUp:
-		p.y -= walkSpeed
+		p.y -= speed
 	case DirRight:
-		p.x += walkSpeed
+		p.x += speed
 		p.facing = DirRight
 	case DirDown:
-		p.y += walkSpeed
+		p.y += speed
 	case DirLeft:
-		p.x -= walkSpeed
+		p.x -= speed
 		p.facing = DirLeft
 	}
 	// Up and down keep the last facing, as the sheet only has side-on art.
 
-	p.x = min(max(p.x, playerMinX), playerMaxX)
-	p.y = min(max(p.y, playerMinY), playerMaxY)
+	// The frame may hang over the screen edge by its empty margin, but the body
+	// stays on screen.
+	const feetX, feetY = bodyWidth / 2, spriteSize
+	scale := p.adventurer.Size.scale()
+	p.x = min(max(p.x, bodyLeft*scale-feetX), screenWidth-bodyRight*scale-feetX)
+	p.y = min(max(p.y, bodyUp*scale-feetY), screenHeight-feetY)
 }

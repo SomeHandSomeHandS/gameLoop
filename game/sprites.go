@@ -1,53 +1,41 @@
 package game
 
 import (
+	"fmt"
 	"image"
-	"log"
 	"os"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// spriteSize is the width and height of one frame. The sheet is 13 frames wide
-// and 8 animation rows tall.
+// spriteSize is the width and height of one frame.
 const spriteSize = 32
 
+// Sprites is one adventurer's sprite sheet. All sheets share the same layout,
+// with one animation per row.
 type Sprites struct {
 	spriteImage *ebiten.Image
 }
 
-func InitSprites() (*Sprites, error) {
-	s := &Sprites{}
-	err := s.init("")
+// loadSprites reads a sprite sheet and checks that it has every frame in use.
+func loadSprites(path string) (*Sprites, error) {
+	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
-	}
-	return s, nil
-}
-
-func (s *Sprites) init(spritePath string) error {
-	// TODO wtf is this? I don't think we need to load a sprite sheet for this game, but if we do, we can load it here.
-	if spritePath == "" {
-		spritePath = "adventurer_sprite_sheet_v1.1.png"
-	}
-
-	f, err := os.Open(spritePath)
-	if err != nil {
-		log.Fatalf("failed to open sprite image %q: %v", spritePath, err)
+		return nil, fmt.Errorf("open sprite sheet: %w", err)
 	}
 	defer f.Close()
 
 	img, _, err := image.Decode(f)
 	if err != nil {
-		log.Fatalf("failed to decode sprite image %q: %v", spritePath, err)
+		return nil, fmt.Errorf("decode sprite sheet %q: %w", path, err)
 	}
-	s.spriteImage = ebiten.NewImageFromImage(img)
-	return nil
-}
-
-func (s *Sprites) GetSpriteImage() *ebiten.Image {
-
-	return s.spriteImage
+	for _, a := range []animation{idleAnimation, runAnimation} {
+		width, height := a.frames*spriteSize, (a.row+1)*spriteSize
+		if size := img.Bounds().Size(); size.X < width || size.Y < height {
+			return nil, fmt.Errorf("sprite sheet %q is %dx%d, want at least %dx%d for row %d", path, size.X, size.Y, width, height, a.row)
+		}
+	}
+	return &Sprites{spriteImage: ebiten.NewImageFromImage(img)}, nil
 }
 
 // frame returns one frame of the sprite sheet.

@@ -6,9 +6,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// walkerSpeed is how far a walker moves per tick, in screen pixels.
-const walkerSpeed = 1
-
 // These place a sprite's frame so that its feet stand in the middle of a tile.
 const (
 	walkerOffsetX = tileSize/2 - bodyWidth/2
@@ -17,8 +14,7 @@ const (
 
 // Walker is a sprite that follows a Route by itself.
 type Walker struct {
-	// sprite holds the walker's position and animation. Walkers borrow the
-	// adventurer's art, as it is the only sheet so far.
+	// sprite holds the walker's adventurer, position and animation.
 	sprite *Player
 
 	// from is the tile last stood on, and to is the one being walked to. They are
@@ -27,17 +23,17 @@ type Walker struct {
 	heading  Dir
 }
 
-// NewWalker places a walker on a tile.
-func NewWalker(tile image.Point) *Walker {
+// NewWalker places an adventurer on a tile as a walker.
+func NewWalker(adventurer Adventurer, tile image.Point) *Walker {
 	x, y := walkerPosition(tile)
-	return &Walker{sprite: NewPlayer(x, y), from: tile, to: tile, heading: DirRight}
+	return &Walker{sprite: NewPlayer(adventurer, x, y), from: tile, to: tile, heading: DirRight}
 }
 
-// NewWalkers places one walker on each start point.
-func NewWalkers(starts []image.Point) []*Walker {
+// NewWalkers places one walker on each start point, all the same adventurer.
+func NewWalkers(adventurer Adventurer, starts []image.Point) []*Walker {
 	walkers := make([]*Walker, len(starts))
 	for i, start := range starts {
-		walkers[i] = NewWalker(start)
+		walkers[i] = NewWalker(adventurer, start)
 	}
 	return walkers
 }
@@ -69,8 +65,9 @@ func (w *Walker) Update(route *Route) {
 	} else if x < w.sprite.x {
 		w.sprite.facing = DirLeft
 	}
-	w.sprite.x = approach(w.sprite.x, x)
-	w.sprite.y = approach(w.sprite.y, y)
+	speed := w.sprite.adventurer.Speed
+	w.sprite.x = approach(w.sprite.x, x, speed)
+	w.sprite.y = approach(w.sprite.y, y, speed)
 }
 
 // Animate advances the walker's animation by one tick.
@@ -79,8 +76,8 @@ func (w *Walker) Animate() {
 }
 
 // Draw draws the walker on the screen.
-func (w *Walker) Draw(screen *ebiten.Image, sprites *Sprites) {
-	w.sprite.Draw(screen, sprites)
+func (w *Walker) Draw(screen *ebiten.Image) {
+	w.sprite.Draw(screen)
 }
 
 // walkerPosition returns where to draw a sprite's frame for it to stand on tile.
@@ -88,7 +85,7 @@ func walkerPosition(tile image.Point) (x, y float64) {
 	return float64(tile.X*tileSize + walkerOffsetX), float64(tile.Y*tileSize + walkerOffsetY)
 }
 
-// approach moves from towards to by up to walkerSpeed.
-func approach(from, to float64) float64 {
-	return min(max(to, from-walkerSpeed), from+walkerSpeed)
+// approach moves from towards to by up to speed.
+func approach(from, to, speed float64) float64 {
+	return min(max(to, from-speed), from+speed)
 }
