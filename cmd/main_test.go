@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"mongoConnector/models"
+	"github.com/SomeHandSomeHandS/gameLoop/models"
 )
 
 func TestLoadConfig_ValidFile(t *testing.T) {

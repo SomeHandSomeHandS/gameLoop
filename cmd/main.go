@@ -2,11 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"log"
 	"os"
 
-	"log"
-	"mongoConnector/game"
-	"mongoConnector/models"
+	"github.com/SomeHandSomeHandS/gameLoop/game"
+	"github.com/SomeHandSomeHandS/gameLoop/models"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
