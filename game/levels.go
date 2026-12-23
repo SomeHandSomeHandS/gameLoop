@@ -13,13 +13,14 @@ const (
 	// levelsDir is relative to the repo root, like config.json and the sprite sheet.
 	levelsDir = "levels"
 
-	startLevelFile = "cool.json"
-	nextLevelFile  = "sweet.json"
 	// tilesFile gives the properties of the tiles that all the maps use.
 	tilesFile = "tiles.json"
 
 	tilesPerLayer = (screenWidth / tileSize) * (screenHeight / tileSize)
 )
+
+// levelFiles lists the maps in the order they are played.
+var levelFiles = []string{"cool.json", "sweet.json", "house.json"}
 
 // Level is one map. Each layer lists its tile indexes row by row, and layers
 // are drawn in order, so later ones appear on top.
@@ -39,31 +40,34 @@ type Level struct {
 // Levels holds the loaded maps and tracks which one is showing.
 type Levels struct {
 	current *Level
-	next    *Level
+	// next holds the maps still to come, in order.
+	next []*Level
 }
 
-// InitLevels loads every map from dir and shows the starting one.
+// InitLevels loads every map from dir and shows the first one.
 func InitLevels(dir string) (*Levels, error) {
 	set, err := loadTileSet(filepath.Join(dir, tilesFile))
 	if err != nil {
 		return nil, err
 	}
-	start, err := loadLevel(filepath.Join(dir, startLevelFile), set)
-	if err != nil {
-		return nil, err
-	}
-	next, err := loadLevel(filepath.Join(dir, nextLevelFile), set)
-	if err != nil {
-		return nil, err
+
+	levels := make([]*Level, len(levelFiles))
+	for i, file := range levelFiles {
+		levels[i], err = loadLevel(filepath.Join(dir, file), set)
+		if err != nil {
+			return nil, err
+		}
 	}
 
-	return &Levels{current: start, next: next}, nil
+	return &Levels{current: levels[0], next: levels[1:]}, nil
 }
 
-// setLevel switches to the second map.
+// setLevel switches to the next map. It stays on the last one.
 func (l *Levels) setLevel() {
 	// testing a button push to change level
-	l.current = l.next
+	if len(l.next) > 0 {
+		l.current, l.next = l.next[0], l.next[1:]
+	}
 }
 
 func loadLevel(path string, set TileSet) (*Level, error) {

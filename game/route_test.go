@@ -158,13 +158,13 @@ func TestRoute_ChangesDuringLevel(t *testing.T) {
 
 func TestRoute_ShippedMaps(t *testing.T) {
 	set := shippedTiles(t)
-	for _, file := range []string{startLevelFile, nextLevelFile} {
+	for _, file := range levelFiles {
 		level, err := loadLevel(filepath.Join(shippedLevelsDir, file), set)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(level.Starts) < 2 || len(level.Ends) < 2 {
-			t.Fatalf("%s: expected several start and end points", file)
+		if len(level.Starts) < 2 || len(level.Ends) < 1 {
+			t.Fatalf("%s: expected several start points and an end point", file)
 		}
 		r := NewRoute(level)
 		used := map[image.Point]bool{}

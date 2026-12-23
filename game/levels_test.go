@@ -3,8 +3,10 @@ package game
 import (
 	"encoding/json"
 	"errors"
+	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -46,7 +48,7 @@ func TestInitLevels_ShippedMaps(t *testing.T) {
 		t.Fatalf("InitLevels returned error: %v", err)
 	}
 
-	// A tile where the two maps differ, so swapped files are caught.
+	// A tile where the first two maps differ, so swapped files are caught.
 	const x, y = 2, 7
 	pos := y*(screenWidth/tileSize) + x
 
@@ -66,13 +68,41 @@ func TestInitLevels_ShippedMaps(t *testing.T) {
 	check("cool layer", 244)
 	levels.setLevel()
 	check("sweet layer", 243)
-	// Pressing again stays on the second map.
 	levels.setLevel()
-	check("sweet layer", 243)
+	check("house layer", 243)
+	// Pressing again stays on the last map.
+	levels.setLevel()
+	check("house layer", 243)
+}
+
+func TestHouseLevel_EveryStartLeadsToTheDoor(t *testing.T) {
+	level, err := loadLevel(filepath.Join(shippedLevelsDir, "house.json"), shippedTiles(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bottom := mapHeight - 1
+	starts := []image.Point{{X: 0, Y: bottom}, {X: 7, Y: bottom}, {X: 14, Y: bottom}}
+	if !slices.Equal(level.Starts, starts) {
+		t.Fatalf("got starts %v, want %v", level.Starts, starts)
+	}
+	if len(level.Ends) != 1 {
+		t.Fatalf("got %d end points, want 1", len(level.Ends))
+	}
+	door := level.Ends[0]
+	if above, _ := level.board.Tile(door.Add(dirSteps[DirUp])); above.Name != "house" {
+		t.Fatalf("tile above the end point is %q, want house", above.Name)
+	}
+
+	route := NewRoute(level)
+	for _, w := range NewWalkers(testAdventurer, level.Starts) {
+		updateTimes(t, w, route, tilesPerLayer*ticksPerTile)
+		checkStandingOn(t, w, door)
+	}
 }
 
 func TestInitLevels_MissingFile(t *testing.T) {
-	files := []string{tilesFile, startLevelFile, nextLevelFile}
+	files := append([]string{tilesFile}, levelFiles...)
 	for _, missing := range files {
 		dir := t.TempDir()
 		for _, file := range files {

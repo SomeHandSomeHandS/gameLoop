@@ -2,7 +2,7 @@
 
 A small 2D tile game written in Go with [Ebitengine](https://ebitengine.org/).
 It is at an early stage: you walk an animated adventurer around a tile map of a
-house and a path, and a button press swaps to a second map. Other sprites walk by
+house and a path, and a button press moves on to the next map. Other sprites walk by
 themselves along the dirt paths, from the map's start points to its end points.
 The adventurer has no collision yet, so it can still walk over the house.
 
@@ -23,7 +23,7 @@ go run ./cmd
 
 | Input | On start | While playing |
 | --- | --- | --- |
-| Space, left click, tap, or gamepad A/B | Start | Switch to the second map |
+| Space, left click, tap, or gamepad A/B | Start | Switch to the next map, up to the last one |
 | Arrow keys (hold) | Nothing | Walk |
 | Right click | Nothing | Block or open a path tile, which reroutes the walking sprites |
 | E | Nothing | Quit |
@@ -33,9 +33,10 @@ effect, but the adventurer only walks after it.
 
 ## Maps
 
-The maps are `levels/cool.json` and `levels/sweet.json`. Each has a name and one
-or more layers of 15 by 15 tile numbers, drawn in order. The two file names are
-set in `game/levels.go`, so adding a third map needs a code change.
+The maps are `levels/cool.json`, `levels/sweet.json` and `levels/house.json`,
+played in that order. Each has a name and one or more layers of 15 by 15 tile
+numbers, drawn in order. To add a map, add its file name to `levelFiles` in
+`game/levels.go`.
 
 ### Tile properties
 
