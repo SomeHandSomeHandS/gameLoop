@@ -109,7 +109,7 @@ func TestLoadLevel_InvalidLayers(t *testing.T) {
 		"short layer":   {filledLayer(tilesPerLayer-1, 1)},
 		"long layer":    {filledLayer(tilesPerLayer, 1), filledLayer(tilesPerLayer+1, 1)},
 		"negative tile": {filledLayer(tilesPerLayer, -1)},
-		"unknown tile":  {filledLayer(tilesPerLayer, 2)},
+		"unknown tile":  {filledLayer(tilesPerLayer, 3)},
 	}
 
 	for name, layers := range tests {

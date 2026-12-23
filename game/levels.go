@@ -101,8 +101,8 @@ func (l *Level) init(set TileSet) error {
 		if !onMap(p) {
 			return fmt.Errorf("start or end point %v is off the map", p)
 		}
-		if !board.Traversable(p) {
-			return fmt.Errorf("start or end point %v is on a tile that is not traversable", p)
+		if !board.SpritePath(p) {
+			return fmt.Errorf("start or end point %v is not on a sprite path", p)
 		}
 	}
 	return nil

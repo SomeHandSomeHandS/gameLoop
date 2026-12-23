@@ -19,7 +19,7 @@ func TestBoard_ShippedMapProperties(t *testing.T) {
 		want Tile
 	}{
 		{image.Pt(0, 0), Tile{TileProperties{Name: "grass", CanBecomeSpritePath: true, Traversable: true}, []int{243}}},
-		{image.Pt(7, 10), Tile{TileProperties{Name: "dirt path", SpritePath: true, Traversable: true}, []int{243, 245}}},
+		{image.Pt(8, 7), Tile{TileProperties{Name: "dirt path", SpritePath: true, Traversable: true}, []int{243, 242}}},
 		{image.Pt(5, 1), Tile{TileProperties{Name: "house"}, []int{243, 26}}},
 		{image.Pt(5, 6), Tile{TileProperties{Name: "flowers"}, []int{243, 303}}},
 	}
@@ -36,7 +36,7 @@ func TestBoard_ShippedMapProperties(t *testing.T) {
 func TestBoard_OffMap(t *testing.T) {
 	board := testLevel(nil).board
 	for _, p := range []image.Point{{X: -1, Y: 0}, {X: 0, Y: mapHeight}} {
-		if _, ok := board.Tile(p); ok || board.Traversable(p) {
+		if _, ok := board.Tile(p); ok || board.SpritePath(p) {
 			t.Errorf("%v is off the map but has a tile", p)
 		}
 	}

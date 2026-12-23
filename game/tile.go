@@ -12,12 +12,13 @@ const noTile = 0
 // TileProperties describes one kind of tile, such as grass or house.
 type TileProperties struct {
 	Name string `json:"name"`
-	// SpritePath marks a path for sprites, such as a dirt path.
+	// SpritePath marks a path for sprites, such as a dirt path. Walkers keep to
+	// these tiles.
 	SpritePath bool `json:"spritePath"`
 	// CanBecomeSpritePath marks a tile that can be turned into a sprite path,
 	// such as grass.
 	CanBecomeSpritePath bool `json:"canBecomeSpritePath"`
-	// Traversable is false for tiles that walkers have to go around.
+	// Traversable is false for tiles that nothing can cross, such as a house.
 	Traversable bool `json:"traversable"`
 }
 

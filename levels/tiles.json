@@ -9,7 +9,12 @@
         },
         {
             "name": "dirt path",
-            "sprites": [242, 245],
+            "sprites": [
+                192, 193, 195, 196, 197,
+                221, 222,
+                242, 245, 247,
+                267, 268, 270
+            ],
             "spritePath": true,
             "canBecomeSpritePath": false,
             "traversable": true

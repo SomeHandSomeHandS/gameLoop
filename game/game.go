@@ -101,10 +101,10 @@ func (g *Game) startLevel() {
 	g.walkers = NewWalkers(g.levels.current.Starts)
 }
 
-// toggleBlocked blocks or opens a tile during play. Tiles that are not
-// traversable to begin with stay blocked.
+// toggleBlocked blocks or opens a sprite path tile during play. Other tiles
+// stay blocked.
 func (g *Game) toggleBlocked(tile image.Point) {
-	if g.levels.current.board.Traversable(tile) {
+	if g.levels.current.board.SpritePath(tile) {
 		g.route.SetBlocked(tile, !g.route.Blocked(tile))
 	}
 }
@@ -166,7 +166,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 func (g *Game) drawBlockedTiles(screen *ebiten.Image) {
 	for i := range tilesPerLayer {
 		p := tileAt(i)
-		if g.route.Blocked(p) && g.levels.current.board.Traversable(p) {
+		if g.route.Blocked(p) && g.levels.current.board.SpritePath(p) {
 			vector.FillRect(screen, float32(p.X*tileSize), float32(p.Y*tileSize), tileSize, tileSize, color.RGBA{A: 160}, false)
 		}
 	}

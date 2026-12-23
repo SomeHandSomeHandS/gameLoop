@@ -8,11 +8,13 @@ import (
 
 const (
 	testFloor = 1
+	testGrass = 2
 	testWall  = 9
 )
 
 var testTiles = TileSet{
-	testFloor: {Name: "floor", Traversable: true},
+	testFloor: {Name: "floor", SpritePath: true, Traversable: true},
+	testGrass: {Name: "grass", CanBecomeSpritePath: true, Traversable: true},
 	testWall:  {Name: "wall"},
 }
 
@@ -84,6 +86,44 @@ func TestRoute_AroundWalls(t *testing.T) {
 
 	if got, steps := follow(t, r, image.Pt(0, 0)); got != end || steps != 10+2*(mapHeight-1) {
 		t.Fatalf("got %v in %d steps", got, steps)
+	}
+}
+
+func TestRoute_KeepsToSpritePath(t *testing.T) {
+	// Grass is traversable, but the only way through it is one floor tile.
+	level := testLevel([]image.Point{{X: 10, Y: 0}})
+	for _, p := range column(5, 0, mapHeight-2) {
+		level.Layers[0][tileIndex(p)] = testGrass
+	}
+	if err := level.init(testTiles); err != nil {
+		t.Fatal(err)
+	}
+
+	r := NewRoute(level)
+	if got, steps := follow(t, r, image.Pt(0, 0)); got != level.Ends[0] || steps != 10+2*(mapHeight-1) {
+		t.Fatalf("got %v in %d steps", got, steps)
+	}
+}
+
+func TestToggleBlocked_OnlySpritePath(t *testing.T) {
+	path, grass := image.Pt(7, 10), image.Pt(0, 0)
+	levels, err := InitLevels(shippedLevelsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &Game{levels: levels, route: NewRoute(levels.current)}
+
+	g.toggleBlocked(path)
+	if !g.route.Blocked(path) {
+		t.Error("path tile was not blocked")
+	}
+	g.toggleBlocked(path)
+	if g.route.Blocked(path) {
+		t.Error("path tile was not opened again")
+	}
+	g.toggleBlocked(grass)
+	if !g.route.Blocked(grass) {
+		t.Error("grass was opened to walkers")
 	}
 }
 
