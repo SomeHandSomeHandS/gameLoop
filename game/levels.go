@@ -3,8 +3,10 @@ package game
 import (
 	"encoding/json"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 const (
@@ -22,6 +24,13 @@ const (
 type Level struct {
 	Name   string  `json:"name"`
 	Layers [][]int `json:"layers"`
+
+	// SolidTiles lists the tile indexes that walkers have to go around.
+	SolidTiles []int `json:"solidTiles"`
+	// Starts and Ends are the tiles that walkers set off from and head for,
+	// counted from 0 at the top left.
+	Starts []image.Point `json:"starts"`
+	Ends   []image.Point `json:"ends"`
 }
 
 // Levels holds the loaded maps and tracks which one is showing.
@@ -81,5 +90,26 @@ func (l *Level) validate() error {
 			}
 		}
 	}
+	if len(l.Starts) > 0 && len(l.Ends) == 0 {
+		return fmt.Errorf("has start points but no end points")
+	}
+	for _, p := range slices.Concat(l.Starts, l.Ends) {
+		if !onMap(p) {
+			return fmt.Errorf("start or end point %v is off the map", p)
+		}
+		if l.solid(p) {
+			return fmt.Errorf("start or end point %v is on a solid tile", p)
+		}
+	}
 	return nil
+}
+
+// solid reports whether any layer has a solid tile at p.
+func (l *Level) solid(p image.Point) bool {
+	for _, layer := range l.Layers {
+		if slices.Contains(l.SolidTiles, layer[tileIndex(p)]) {
+			return true
+		}
+	}
+	return false
 }

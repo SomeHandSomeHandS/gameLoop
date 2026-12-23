@@ -1,6 +1,8 @@
 package game
 
 import (
+	"image"
+
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
@@ -94,6 +96,18 @@ func heldDir(pressDuration func(ebiten.Key) int) (Dir, bool) {
 
 func shouldEndGame(isPressed func(ebiten.Key) bool) bool {
 	return isPressed(ebiten.KeyE)
+}
+
+// blockedTileClick returns the tile that was just right-clicked, to block or open.
+func blockedTileClick() (image.Point, bool) {
+	if !inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
+		return image.Point{}, false
+	}
+	x, y := ebiten.CursorPosition()
+	if x < 0 || y < 0 {
+		return image.Point{}, false
+	}
+	return image.Pt(x/tileSize, y/tileSize), true
 }
 
 func (g *Game) isKeyJustPressed() bool {
