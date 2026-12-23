@@ -33,7 +33,7 @@ type Route struct {
 func NewRoute(level *Level) *Route {
 	r := &Route{ends: level.Ends}
 	for i := range r.blocked {
-		r.blocked[i] = level.solid(tileAt(i))
+		r.blocked[i] = !level.board.Traversable(tileAt(i))
 	}
 	r.recalculate()
 	return r

@@ -37,6 +37,26 @@ The maps are `levels/cool.json` and `levels/sweet.json`. Each has a name and one
 or more layers of 15 by 15 tile numbers, drawn in order. The two file names are
 set in `game/levels.go`, so adding a third map needs a code change.
 
+### Tile properties
+
+`levels/tiles.json` lists the kinds of tile, such as grass, dirt path and house.
+All maps share it, and every tile number used in a map has to be in it.
+
+| Field | Meaning |
+| --- | --- |
+| `name` | What the tile is |
+| `sprites` | The tile numbers that show it, counted across the tile sheet from 0 at the top left |
+| `spritePath` | It is a path for sprites, like the dirt path |
+| `canBecomeSpritePath` | It can be turned into a sprite path, like grass |
+| `traversable` | Walking sprites can cross it; they go around anything else |
+
+Where layers overlap, the top one decides, so a house on grass counts as house.
+Tile number 0 means nothing is there. In code, `Tile` on a level's board returns
+the properties of one position.
+
+Only `traversable` affects the game so far: sprites also walk on tiles that are not
+a sprite path, and nothing turns one tile into another yet.
+
 ### Walking sprites
 
 These fields in a map file set where sprites walk. All of them are optional.
@@ -45,7 +65,6 @@ These fields in a map file set where sprites walk. All of them are optional.
 | --- | --- |
 | `starts` | Tiles where sprites set off, one sprite each, such as `{"x": 0, "y": 3}` |
 | `ends` | Tiles where sprites can finish; each sprite heads for the nearest one it can reach |
-| `solidTiles` | Tile numbers that sprites have to walk around |
 
 Positions count from 0 at the top left. To change the route from code while a
 level is running, call `SetBlocked` or `SetEnds` on the game's `Route`; sprites

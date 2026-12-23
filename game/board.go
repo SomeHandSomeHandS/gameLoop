@@ -1,42 +1,71 @@
 package game
 
-import "github.com/hajimehoshi/ebiten/v2"
+import (
+	"fmt"
+	"image"
 
+	"github.com/hajimehoshi/ebiten/v2"
+)
+
+// Board holds the tiles of one map.
 type Board struct {
-	size  int
-	tiles map[*Tile]struct{}
+	tiles [tilesPerLayer]Tile
 }
 
-// NewBoard generates a new Board with giving a size.
-func NewBoard(size int) (*Board, error) {
-	b := &Board{
-		size:  size,
-		tiles: map[*Tile]struct{}{},
+// NewBoard combines a map's layers into tiles and looks up their properties.
+func NewBoard(layers [][]int, set TileSet) (*Board, error) {
+	b := &Board{}
+	for i, layer := range layers {
+		if len(layer) != tilesPerLayer {
+			return nil, fmt.Errorf("layer %d has %d tiles, want %d", i, len(layer), tilesPerLayer)
+		}
+		for j, n := range layer {
+			if n == noTile {
+				continue
+			}
+			properties, ok := set[n]
+			if !ok {
+				return nil, fmt.Errorf("layer %d has tile number %d at %v, which has no properties", i, n, tileAt(j))
+			}
+			tile := &b.tiles[j]
+			tile.TileProperties = properties
+			tile.Sprites = append(tile.Sprites, n)
+		}
 	}
-
 	return b, nil
 }
 
-// Update updates the board state.
-func (b *Board) Update(input *Input) error {
-	for t := range b.tiles {
-		if err := t.Update(); err != nil {
-			return err
+// Tile returns the tile at p. It returns false if p is off the map.
+func (b *Board) Tile(p image.Point) (Tile, bool) {
+	if !onMap(p) {
+		return Tile{}, false
+	}
+	return b.tiles[tileIndex(p)], true
+}
+
+// Traversable reports whether walkers can cross p. Nothing off the map is
+// traversable.
+func (b *Board) Traversable(p image.Point) bool {
+	tile, ok := b.Tile(p)
+	return ok && tile.Traversable
+}
+
+// Draw draws every tile to the screen.
+func (b *Board) Draw(screen *ebiten.Image) {
+	tileXCount := tilesImage.Bounds().Dx() / tileSize
+
+	// As the source images of all DrawImage calls are always same,
+	// this rendering is done very efficiently.
+	// For more detail, see https://pkg.go.dev/github.com/hajimehoshi/ebiten/v2#Image.DrawImage
+	for i, tile := range b.tiles {
+		p := tileAt(i)
+		for _, n := range tile.Sprites {
+			op := &ebiten.DrawImageOptions{}
+			op.GeoM.Translate(float64(p.X*tileSize), float64(p.Y*tileSize))
+
+			sx := (n % tileXCount) * tileSize
+			sy := (n / tileXCount) * tileSize
+			screen.DrawImage(tilesImage.SubImage(image.Rect(sx, sy, sx+tileSize, sy+tileSize)).(*ebiten.Image), op)
 		}
 	}
-
-	// if dir, ok := input.Dir(); ok {
-
-	// }
-	return nil
-}
-
-// Size returns the board size.
-func (b *Board) Size() (int, int) {
-	return b.size, b.size
-}
-
-// Draw draws the board to the given boardImage.
-func (b *Board) Draw(boardImage *ebiten.Image) {
-
 }

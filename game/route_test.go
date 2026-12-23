@@ -6,15 +6,28 @@ import (
 	"testing"
 )
 
-const testWall = 9
+const (
+	testFloor = 1
+	testWall  = 9
+)
+
+var testTiles = TileSet{
+	testFloor: {Name: "floor", Traversable: true},
+	testWall:  {Name: "wall"},
+}
 
 // testLevel is an open map with walls on the given tiles.
 func testLevel(ends []image.Point, walls ...image.Point) *Level {
-	layer := filledLayer(tilesPerLayer, 1)
+	layer := filledLayer(tilesPerLayer, testFloor)
 	for _, w := range walls {
 		layer[tileIndex(w)] = testWall
 	}
-	return &Level{Layers: [][]int{layer}, SolidTiles: []int{testWall}, Ends: ends}
+	layers := [][]int{layer}
+	board, err := NewBoard(layers, testTiles)
+	if err != nil {
+		panic(err)
+	}
+	return &Level{Layers: layers, Ends: ends, board: board}
 }
 
 // column returns the tiles of column x from y0 to y1.
@@ -104,8 +117,9 @@ func TestRoute_ChangesDuringLevel(t *testing.T) {
 }
 
 func TestRoute_ShippedMaps(t *testing.T) {
+	set := shippedTiles(t)
 	for _, file := range []string{startLevelFile, nextLevelFile} {
-		level, err := loadLevel(filepath.Join(shippedLevelsDir, file))
+		level, err := loadLevel(filepath.Join(shippedLevelsDir, file), set)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +157,7 @@ func TestLoadLevel_InvalidPoints(t *testing.T) {
 			level := testLevel(tt.ends, wall)
 			level.Starts = tt.starts
 			writeLevel(t, dir, "level.json", *level)
-			if _, err := loadLevel(filepath.Join(dir, "level.json")); err == nil {
+			if _, err := loadLevel(filepath.Join(dir, "level.json"), testTiles); err == nil {
 				t.Fatal("expected an error, got nil")
 			}
 		})
