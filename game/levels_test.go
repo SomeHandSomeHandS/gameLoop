@@ -95,7 +95,7 @@ func TestHouseLevel_EveryStartLeadsToTheDoor(t *testing.T) {
 	}
 
 	route := NewRoute(level)
-	for _, w := range NewWalkers(testAdventurer, level.Starts) {
+	for _, w := range NewUnits(testEntity, level.Starts) {
 		updateTimes(t, w, route, tilesPerLayer*ticksPerTile)
 		checkStandingOn(t, w, door)
 	}

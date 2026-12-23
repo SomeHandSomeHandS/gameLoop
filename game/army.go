@@ -1,0 +1,113 @@
+package game
+
+import (
+	"fmt"
+	"image"
+	"math"
+)
+
+// recruitRange is how close a unit's feet have to be to the adventurer's to be
+// recruited, in screen pixels.
+const recruitRange = 4 * tileSize
+
+// Command is what an adventurer has told its army to do.
+type Command int
+
+// An army follows behind its adventurer until told otherwise.
+const (
+	CommandFollowBehind Command = iota
+	CommandFollowInFront
+	CommandStop
+	CommandMarch
+)
+
+func (c Command) String() string {
+	switch c {
+	case CommandFollowBehind:
+		return "follow behind"
+	case CommandFollowInFront:
+		return "follow in front"
+	case CommandStop:
+		return "stop"
+	case CommandMarch:
+		return "march to the end"
+	}
+	return fmt.Sprintf("Command(%d)", int(c))
+}
+
+// Army is the units that one adventurer has recruited.
+type Army struct {
+	// units are in the order they were recruited, which is also their order in
+	// line, starting next to the adventurer.
+	units   []*Unit
+	command Command
+}
+
+func (a *Army) String() string {
+	if len(a.units) == 0 {
+		return "Army: none"
+	}
+	return fmt.Sprintf("Army: %d, %v", len(a.units), a.command)
+}
+
+// update moves every unit one tick, following the command. route is the way to
+// the level's end points.
+func (a *Army) update(leader *Adventurer, route *Route) {
+	switch a.command {
+	case CommandFollowBehind:
+		a.follow(leader, route, -1)
+	case CommandFollowInFront:
+		a.follow(leader, route, 1)
+	case CommandStop:
+		for _, u := range a.units {
+			u.Halt()
+		}
+	case CommandMarch:
+		for _, u := range a.units {
+			u.Update(route)
+		}
+	}
+}
+
+// follow lines the units up from the leader, one tile apart. side is 1 for the
+// way the leader is heading and -1 for the opposite way.
+func (a *Army) follow(leader *Adventurer, route *Route, side int) {
+	center := leader.tile()
+	toSide := dirSteps[leader.heading].Mul(side)
+	taken := map[image.Point]bool{center: true}
+	for i, u := range a.units {
+		place := center.Add(toSide.Mul(i + 1))
+		goal := nearestTile(place, toSide, u.reachable(route), taken)
+		taken[goal] = true
+
+		toGoal := route.To(goal)
+		speed := u.Speed
+		if leader.moving && toGoal.stepsFrom(u.from) <= 1 {
+			// Keep pace on the last tile, so that a faster unit runs steadily
+			// instead of stopping at every tile to wait for the leader.
+			speed = min(speed, leader.Speed)
+		}
+		u.walk(toGoal, speed)
+	}
+}
+
+// nearestTile returns the tile closest to place that reachable has a way to and
+// that isn't taken, as the line can run off the sprite path. Among equally close
+// tiles it picks the one furthest toward toSide. If there is none, it returns
+// place.
+func nearestTile(place, toSide image.Point, reachable *Route, taken map[image.Point]bool) image.Point {
+	best, bestDistance, bestSide := place, math.MaxInt, 0
+	for i := range tilesPerLayer {
+		p := tileAt(i)
+		if taken[p] || reachable.stepsFrom(p) == unreachable {
+			continue
+		}
+		d := p.Sub(place)
+		distance := max(d.X, -d.X) + max(d.Y, -d.Y)
+		side := d.X*toSide.X + d.Y*toSide.Y
+		if distance < bestDistance || distance == bestDistance && side > bestSide {
+			best, bestDistance, bestSide = p, distance, side
+		}
+	}
+	return best
+}

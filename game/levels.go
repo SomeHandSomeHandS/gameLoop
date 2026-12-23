@@ -28,7 +28,7 @@ type Level struct {
 	Name   string  `json:"name"`
 	Layers [][]int `json:"layers"`
 
-	// Starts and Ends are the tiles that walkers set off from and head for,
+	// Starts and Ends are the tiles that units set off from and head for,
 	// counted from 0 at the top left.
 	Starts []image.Point `json:"starts"`
 	Ends   []image.Point `json:"ends"`

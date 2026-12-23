@@ -123,7 +123,7 @@ func TestToggleBlocked_OnlySpritePath(t *testing.T) {
 	}
 	g.toggleBlocked(grass)
 	if !g.route.Blocked(grass) {
-		t.Error("grass was opened to walkers")
+		t.Error("grass was opened to units")
 	}
 }
 

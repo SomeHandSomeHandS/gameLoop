@@ -31,21 +31,21 @@ func TestFramesMatchSpriteSheet(t *testing.T) {
 	}
 }
 
-func TestPlayerRestartsAnimationWhenMovingChanges(t *testing.T) {
-	p := NewPlayer(testAdventurer, 0, 0)
+func TestEntityRestartsAnimationWhenMovingChanges(t *testing.T) {
+	p := NewAdventurer(testEntity, 0, 0)
 	for i := 0; i < 20; i++ {
-		p.Update()
+		p.Animate()
 	}
 
 	p.moving = true
-	p.Update()
+	p.Animate()
 	if p.anim != runAnimation || p.tick != 0 {
 		t.Fatalf("expected run animation at tick 0, got %+v at tick %d", p.anim, p.tick)
 	}
 
-	p.Update()
+	p.Animate()
 	p.moving = false
-	p.Update()
+	p.Animate()
 	if p.anim != idleAnimation || p.tick != 0 {
 		t.Fatalf("expected idle animation at tick 0, got %+v at tick %d", p.anim, p.tick)
 	}

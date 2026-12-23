@@ -98,6 +98,28 @@ func shouldEndGame(isPressed func(ebiten.Key) bool) bool {
 	return isPressed(ebiten.KeyE)
 }
 
+func shouldRecruit(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyR)
+}
+
+// commandKeys are the keys that give the army each command.
+var commandKeys = map[ebiten.Key]Command{
+	ebiten.KeyDigit1: CommandFollowBehind,
+	ebiten.KeyDigit2: CommandFollowInFront,
+	ebiten.KeyDigit3: CommandStop,
+	ebiten.KeyDigit4: CommandMarch,
+}
+
+// pressedCommand returns the army command whose key was just pressed, if any.
+func pressedCommand(isPressed func(ebiten.Key) bool) (Command, bool) {
+	for key, command := range commandKeys {
+		if isPressed(key) {
+			return command, true
+		}
+	}
+	return 0, false
+}
+
 // blockedTileClick returns the tile that was just right-clicked, to block or open.
 func blockedTileClick() (image.Point, bool) {
 	if !inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {

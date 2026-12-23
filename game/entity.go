@@ -1,0 +1,240 @@
+package game
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"image"
+	"os"
+	"path/filepath"
+
+	"github.com/hajimehoshi/ebiten/v2"
+)
+
+const (
+	// entitiesFile is relative to the repo root, like config.json.
+	entitiesFile = "entities.json"
+
+	// These are the entities that the game puts on the map.
+	playerAdventurer = "Hero"
+	startUnit        = "Walker"
+)
+
+// Size is how big an entity is.
+type Size int
+
+// The zero Size is not valid, so that a missing size is noticed.
+const (
+	SizeVerySmall Size = iota + 1
+	SizeSmall
+	SizeMedium
+	SizeLarge
+	SizeVeryLarge
+)
+
+// sizes gives each Size its name in the entities file and how much its art is
+// scaled when drawn.
+var sizes = map[Size]struct {
+	name  string
+	scale float64
+}{
+	SizeVerySmall: {"very small", 0.5},
+	SizeSmall:     {"small", 0.75},
+	SizeMedium:    {"medium", 1},
+	SizeLarge:     {"large", 1.5},
+	SizeVeryLarge: {"very large", 2},
+}
+
+func (s Size) String() string {
+	if size, ok := sizes[s]; ok {
+		return size.name
+	}
+	return fmt.Sprintf("Size(%d)", int(s))
+}
+
+// UnmarshalText reads a size by name.
+func (s *Size) UnmarshalText(text []byte) error {
+	for size, info := range sizes {
+		if info.name == string(text) {
+			*s = size
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown size %q", text)
+}
+
+func (s Size) scale() float64 {
+	return sizes[s].scale
+}
+
+// Stats are what an entity is capable of. Only Speed and Size affect the
+// game so far.
+type Stats struct {
+	Health  int `json:"health"`
+	Armor   int `json:"armor"`
+	Defense int `json:"defense"`
+	// Speed is how far the entity moves per tick, in screen pixels.
+	Speed    float64 `json:"speed"`
+	Strength int     `json:"strength"`
+	Attack   int     `json:"attack"`
+	Size     Size    `json:"size"`
+}
+
+// Entity is a character on the map: an Adventurer or a Unit. Each one holds its
+// own copy, so changing one's stats leaves the others alone.
+type Entity struct {
+	Name string `json:"name"`
+	Stats
+
+	sprites *Sprites
+
+	// x and y are the top-left corner of the sprite's frame, in screen pixels,
+	// before scaling it to the entity's size.
+	x, y float64
+
+	// facing mirrors the sprite when it is DirLeft. The sheet only has art facing
+	// right, so every other direction is drawn unmirrored.
+	facing Dir
+	// moving selects the run animation instead of the idle one.
+	moving bool
+
+	anim animation
+	tick int
+}
+
+// placedAt returns a copy of the entity at x, y, standing idle.
+func (e Entity) placedAt(x, y float64) Entity {
+	e.x, e.y = x, y
+	e.facing = DirRight
+	e.moving = false
+	e.anim, e.tick = idleAnimation, 0
+	return e
+}
+
+// feet returns where the entity stands, in screen pixels.
+func (e *Entity) feet() (x, y float64) {
+	return e.x + bodyWidth/2, e.y + spriteSize
+}
+
+// tile returns the tile that the entity stands on. Feet on the line between two
+// tiles count as the upper one, so the bottom of the screen is still on the map.
+func (e *Entity) tile() image.Point {
+	x, y := e.feet()
+	return image.Pt(int(x)/tileSize, int(y-1)/tileSize)
+}
+
+// Animate advances the animation by one tick, starting over from the first frame
+// when the entity starts or stops moving.
+func (e *Entity) Animate() {
+	anim := idleAnimation
+	if e.moving {
+		anim = runAnimation
+	}
+	if anim != e.anim {
+		e.anim = anim
+		e.tick = 0
+		return
+	}
+	e.tick++
+}
+
+// Draw draws the current animation frame at the entity's position. Bigger and
+// smaller entities keep their feet in the same place.
+func (e *Entity) Draw(screen *ebiten.Image) {
+	op := &ebiten.DrawImageOptions{}
+	if e.facing == DirLeft {
+		op.GeoM.Scale(-1, 1)
+		op.GeoM.Translate(bodyWidth, 0)
+	}
+	scale := e.Size.scale()
+	op.GeoM.Translate(-bodyWidth/2, -spriteSize)
+	op.GeoM.Scale(scale, scale)
+	op.GeoM.Translate(e.x+bodyWidth/2, e.y+spriteSize)
+	screen.DrawImage(e.sprites.frame(e.anim.row, e.anim.frameAt(e.tick)), op)
+}
+
+// Entities are the kinds of character that can be put on the map, by name.
+type Entities struct {
+	adventurers map[string]Entity
+	units       map[string]Entity
+}
+
+// loadEntities reads the adventurers and army units with their sprite sheets.
+// Sprite sheet paths are relative to the file.
+func loadEntities(path string) (*Entities, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read entities: %w", err)
+	}
+
+	var file struct {
+		Adventurers []entityEntry `json:"adventurers"`
+		ArmyUnits   []entityEntry `json:"armyUnits"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	// Catch misspelled stats, which would otherwise be left at 0.
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&file); err != nil {
+		return nil, fmt.Errorf("parse entities %q: %w", path, err)
+	}
+
+	entities := &Entities{}
+	if entities.adventurers, err = buildEntities(file.Adventurers, filepath.Dir(path), playerAdventurer); err != nil {
+		return nil, fmt.Errorf("invalid adventurers in %q: %w", path, err)
+	}
+	if entities.units, err = buildEntities(file.ArmyUnits, filepath.Dir(path), startUnit); err != nil {
+		return nil, fmt.Errorf("invalid army units in %q: %w", path, err)
+	}
+	return entities, nil
+}
+
+// entityEntry is one entity as written in the entities file.
+type entityEntry struct {
+	Entity
+	SpriteSheet string `json:"spriteSheet"`
+}
+
+// buildEntities checks the entries and loads their sprite sheets from dir. The
+// entity called required has to be among them.
+func buildEntities(entries []entityEntry, dir, required string) (map[string]Entity, error) {
+	entities := map[string]Entity{}
+	for _, entry := range entries {
+		e := entry.Entity
+		if err := e.check(); err != nil {
+			return nil, fmt.Errorf("%q %w", e.Name, err)
+		}
+		if _, ok := entities[e.Name]; ok {
+			return nil, fmt.Errorf("%q is listed twice", e.Name)
+		}
+		if entry.SpriteSheet == "" {
+			return nil, fmt.Errorf("%q has no sprite sheet", e.Name)
+		}
+		var err error
+		e.sprites, err = loadSprites(filepath.Join(dir, entry.SpriteSheet))
+		if err != nil {
+			return nil, fmt.Errorf("%q: %w", e.Name, err)
+		}
+		entities[e.Name] = e
+	}
+	if _, ok := entities[required]; !ok {
+		return nil, fmt.Errorf("%q is missing", required)
+	}
+	return entities, nil
+}
+
+// check reports what is wrong with the entity's name or stats, if anything.
+func (e *Entity) check() error {
+	switch {
+	case e.Name == "":
+		return fmt.Errorf("has no name")
+	case e.Health <= 0:
+		return fmt.Errorf("has health %d, want more than 0", e.Health)
+	case e.Speed <= 0:
+		return fmt.Errorf("has speed %v, want more than 0", e.Speed)
+	case e.Armor < 0 || e.Defense < 0 || e.Strength < 0 || e.Attack < 0:
+		return fmt.Errorf("has a negative stat")
+	case e.Size == 0:
+		return fmt.Errorf("has no size")
+	}
+	return nil
+}

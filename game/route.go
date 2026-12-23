@@ -19,8 +19,9 @@ var dirSteps = map[Dir]image.Point{
 }
 
 // Route knows the shortest way from every tile to its nearest end point, moving
-// up, down, left and right along the sprite path and around blocked tiles. All walkers on a map share one
-// Route, so changing it redirects every one of them at their next tile.
+// up, down, left and right along the sprite path and around blocked tiles. All units heading for the
+// end points share one Route, so changing it redirects every one of them at their
+// next tile.
 type Route struct {
 	ends    []image.Point
 	blocked [tilesPerLayer]bool
@@ -48,24 +49,31 @@ func (r *Route) SetBlocked(p image.Point, blocked bool) {
 	r.recalculate()
 }
 
-// Blocked reports whether walkers have to go around p. Everything that is not a
+// Blocked reports whether units have to go around p. Everything that is not a
 // sprite path to begin with is blocked, and so is everything off the map.
 func (r *Route) Blocked(p image.Point) bool {
 	return !onMap(p) || r.blocked[tileIndex(p)]
 }
 
 // SetEnds replaces the end points and reroutes. Ends that are off the map or
-// blocked can't be reached, so walkers ignore them.
+// blocked can't be reached, so units ignore them.
 func (r *Route) SetEnds(ends []image.Point) {
 	r.ends = ends
 	r.recalculate()
 }
 
+// To returns the way to other tiles, around the same blocked tiles.
+func (r *Route) To(ends ...image.Point) *Route {
+	to := *r
+	to.SetEnds(ends)
+	return &to
+}
+
 // Next returns the direction to walk from p. Where several ways are equally
-// short it keeps to heading, so walkers don't zigzag. It returns false at an end
+// short it keeps to heading, so units don't zigzag. It returns false at an end
 // point, or if no end point can be reached.
 //
-// A walker whose own tile has just been blocked is still shown the way out.
+// A unit whose own tile has just been blocked is still shown the way out.
 func (r *Route) Next(p image.Point, heading Dir) (Dir, bool) {
 	if r.stepsFrom(p) == 0 {
 		return 0, false

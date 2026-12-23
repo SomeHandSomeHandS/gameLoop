@@ -43,7 +43,7 @@ func (b *Board) Tile(p image.Point) (Tile, bool) {
 	return b.tiles[tileIndex(p)], true
 }
 
-// SpritePath reports whether walkers can walk on p. There is no path off the map.
+// SpritePath reports whether units can walk on p. There is no path off the map.
 func (b *Board) SpritePath(p image.Point) bool {
 	tile, ok := b.Tile(p)
 	return ok && tile.SpritePath

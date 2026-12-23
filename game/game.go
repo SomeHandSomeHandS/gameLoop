@@ -18,13 +18,14 @@ type Mode int
 
 // Game represents the game state and logic.
 type Game struct {
-	input   *Input
-	levels  *Levels
-	player  *Player
-	route   *Route
-	walkers []*Walker
+	input  *Input
+	levels *Levels
+	player *Adventurer
+	route  *Route
+	// units are all the army units on the map, recruited or not.
+	units []*Unit
 
-	adventurers map[string]Adventurer
+	entities *Entities
 
 	mode          Mode
 	gameOverCount int
@@ -81,21 +82,23 @@ func NewGame() (*Game, error) {
 		return nil, err
 	}
 
-	g.adventurers, err = loadAdventurers(adventurersFile)
+	g.entities, err = loadEntities(entitiesFile)
 	if err != nil {
 		return nil, err
 	}
 
-	g.player = NewPlayer(g.adventurers[playerAdventurer], playerStartX, playerStartY)
+	g.player = NewAdventurer(g.entities.adventurers[playerAdventurer], playerStartX, playerStartY)
 	g.startLevel()
 
 	return g, nil
 }
 
-// startLevel puts the current level's walkers on their start points.
+// startLevel puts new units on the current level's start points. The adventurer
+// leaves its army behind on the last level.
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
-	g.walkers = NewWalkers(g.adventurers[walkerAdventurer], g.levels.current.Starts)
+	g.units = NewUnits(g.entities.units[startUnit], g.levels.current.Starts)
+	g.player.army = Army{}
 }
 
 // toggleBlocked blocks or opens a sprite path tile during play. Other tiles
@@ -107,9 +110,9 @@ func (g *Game) toggleBlocked(tile image.Point) {
 }
 
 func (g *Game) Update() error {
-	g.player.Update()
-	for _, w := range g.walkers {
-		w.Animate()
+	g.player.Animate()
+	for _, u := range g.units {
+		u.Animate()
 	}
 
 	switch g.mode {
@@ -137,8 +140,17 @@ func (g *Game) Update() error {
 		}
 		// update game state
 		g.player.Walk(g.input.Dir())
-		for _, w := range g.walkers {
-			w.Update(g.route)
+		if shouldRecruit(inpututil.IsKeyJustPressed) {
+			g.player.Recruit(g.units)
+		}
+		if c, ok := pressedCommand(inpututil.IsKeyJustPressed); ok {
+			g.player.Command(c)
+		}
+		g.player.LeadArmy(g.route)
+		for _, u := range g.units {
+			if u.leader == nil {
+				u.Update(g.route)
+			}
 		}
 
 	case ModeGameOver:
@@ -151,12 +163,22 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.levels.current.board.Draw(screen)
 	g.drawBlockedTiles(screen)
 
-	for _, w := range g.walkers {
-		w.Draw(screen)
+	for _, u := range g.units {
+		if u.leader != nil {
+			drawArmyMark(screen, u)
+		}
+		u.Draw(screen)
 	}
 	g.player.Draw(screen)
 
-	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f", ebiten.ActualTPS()))
+	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\n%v", ebiten.ActualTPS(), &g.player.army))
+}
+
+// drawArmyMark underlines a unit that has been recruited.
+func drawArmyMark(screen *ebiten.Image, u *Unit) {
+	const width, height = 14, 3
+	x, y := u.feet()
+	vector.FillRect(screen, float32(x)-width/2, float32(y)-1, width, height, color.RGBA{R: 40, G: 90, B: 220, A: 255}, false)
 }
 
 // drawBlockedTiles shades the tiles that were blocked during play.
