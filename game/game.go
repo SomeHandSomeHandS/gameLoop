@@ -20,6 +20,7 @@ type Game struct {
 	input   *Input
 	levels  *Levels
 	sprites *Sprites
+	player  *Player
 
 	mode          Mode
 	gameOverCount int
@@ -37,6 +38,10 @@ const (
 	screenWidth  = 240
 	screenHeight = 240
 	boardSize    = 4
+
+	// The adventurer starts on the path below the house.
+	playerStartX = 114
+	playerStartY = 120
 )
 
 const (
@@ -91,10 +96,14 @@ func NewGame() (*Game, error) {
 
 	spriteImage = g.sprites.spriteImage
 
+	g.player = NewPlayer(playerStartX, playerStartY)
+
 	return g, nil
 }
 
 func (g *Game) Update() error {
+	g.player.Update()
+
 	switch g.mode {
 	case ModeTitle:
 		if g.isKeyJustPressed() {
@@ -140,6 +149,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			screen.DrawImage(tilesImage.SubImage(image.Rect(sx, sy, sx+tileSize, sy+tileSize)).(*ebiten.Image), op)
 		}
 	}
+
+	g.player.Draw(screen, g.sprites)
 
 	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f", ebiten.ActualTPS()))
 }
