@@ -111,14 +111,14 @@ func TestToggleBlocked_OnlySpritePath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := &Game{levels: levels, route: NewRoute(levels.current)}
+	g := &Game{levels: levels, route: NewRoute(levels.current), ground: NewGround(levels.current)}
 
 	g.toggleBlocked(path)
-	if !g.route.Blocked(path) {
+	if !g.route.Blocked(path) || !g.ground.Blocked(path) {
 		t.Error("path tile was not blocked")
 	}
 	g.toggleBlocked(path)
-	if g.route.Blocked(path) {
+	if g.route.Blocked(path) || g.ground.Blocked(path) {
 		t.Error("path tile was not opened again")
 	}
 	g.toggleBlocked(grass)

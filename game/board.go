@@ -43,10 +43,16 @@ func (b *Board) Tile(p image.Point) (Tile, bool) {
 	return b.tiles[tileIndex(p)], true
 }
 
-// SpritePath reports whether units can walk on p. There is no path off the map.
+// SpritePath reports whether p is on a sprite path. There is no path off the map.
 func (b *Board) SpritePath(p image.Point) bool {
 	tile, ok := b.Tile(p)
 	return ok && tile.SpritePath
+}
+
+// Traversable reports whether p can be crossed. Nothing off the map can.
+func (b *Board) Traversable(p image.Point) bool {
+	tile, ok := b.Tile(p)
+	return ok && tile.Traversable
 }
 
 // Draw draws every tile to the screen.

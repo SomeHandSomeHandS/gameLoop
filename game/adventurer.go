@@ -36,9 +36,9 @@ func (a *Adventurer) Command(c Command) {
 }
 
 // LeadArmy moves the adventurer's army one tick, following its command. route is
-// the way to the level's end points.
-func (a *Adventurer) LeadArmy(route *Route) {
-	a.army.update(a, route)
+// the way to the level's end points, and ground is where units can follow.
+func (a *Adventurer) LeadArmy(route, ground *Route) {
+	a.army.update(a, route, ground)
 }
 
 // reaches reports whether u is close enough to recruit.

@@ -90,12 +90,12 @@ func approach(from, to, speed float64) float64 {
 	return min(max(to, from-speed), from+speed)
 }
 
-// reachable returns a route on which every tile that the unit can walk to has a
+// reachable returns a route over ground on which every tile that the unit can walk to has a
 // way. The tiles next to it are included in case its own was just blocked.
-func (u *Unit) reachable(route *Route) *Route {
+func (u *Unit) reachable(ground *Route) *Route {
 	from := []image.Point{u.to}
 	for _, step := range dirSteps {
 		from = append(from, u.to.Add(step))
 	}
-	return route.To(from...)
+	return ground.To(from...)
 }
