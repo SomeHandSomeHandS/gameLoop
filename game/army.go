@@ -51,36 +51,41 @@ func (a *Army) String() string {
 }
 
 // update moves every unit one tick, following the command. route is the way to
-// the level's end points.
-func (a *Army) update(leader *Adventurer, route *Route) {
+// the level's end points, and ground is where units can follow.
+func (a *Army) update(leader *Adventurer, route, ground *Route) {
 	switch a.command {
 	case CommandFollowBehind:
-		a.follow(leader, route, -1)
+		a.follow(leader, ground, -1)
 	case CommandFollowInFront:
-		a.follow(leader, route, 1)
+		a.follow(leader, ground, 1)
 	case CommandStop:
 		for _, u := range a.units {
 			u.Halt()
 		}
 	case CommandMarch:
 		for _, u := range a.units {
-			u.Update(route)
+			if route.Blocked(u.from) && route.Blocked(u.to) {
+				// It followed the leader off the sprite path.
+				u.Update(route.joining(ground))
+			} else {
+				u.Update(route)
+			}
 		}
 	}
 }
 
 // follow lines the units up from the leader, one tile apart. side is 1 for the
 // way the leader is heading and -1 for the opposite way.
-func (a *Army) follow(leader *Adventurer, route *Route, side int) {
+func (a *Army) follow(leader *Adventurer, ground *Route, side int) {
 	center := leader.tile()
 	toSide := dirSteps[leader.heading].Mul(side)
 	taken := map[image.Point]bool{center: true}
 	for i, u := range a.units {
 		place := center.Add(toSide.Mul(i + 1))
-		goal := nearestTile(place, toSide, u.reachable(route), taken)
+		goal := nearestTile(place, toSide, u.reachable(ground), taken)
 		taken[goal] = true
 
-		toGoal := route.To(goal)
+		toGoal := ground.To(goal)
 		speed := u.Speed
 		if leader.moving && toGoal.stepsFrom(u.from) <= 1 {
 			// Keep pace on the last tile, so that a faster unit runs steadily
@@ -92,7 +97,7 @@ func (a *Army) follow(leader *Adventurer, route *Route, side int) {
 }
 
 // nearestTile returns the tile closest to place that reachable has a way to and
-// that isn't taken, as the line can run off the sprite path. Among equally close
+// that isn't taken, as the line can run into a house or off the map. Among equally close
 // tiles it picks the one furthest toward toSide. If there is none, it returns
 // place.
 func nearestTile(place, toSide image.Point, reachable *Route, taken map[image.Point]bool) image.Point {

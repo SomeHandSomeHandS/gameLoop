@@ -53,7 +53,7 @@ All maps share it, and every tile number used in a map has to be in it.
 | --- | --- |
 | `name` | What the tile is |
 | `sprites` | The tile numbers that show it, counted across the tile sheet from 0 at the top left |
-| `spritePath` | Units keep to these tiles, like the dirt path |
+| `spritePath` | Units keep to these tiles, like the dirt path, except when following an adventurer |
 | `canBecomeSpritePath` | It can be turned into a sprite path, like grass |
 | `traversable` | It can be crossed, unlike a house. A sprite path has to be traversable |
 
@@ -61,8 +61,7 @@ Where layers overlap, the top one decides, so a house on grass counts as house.
 Tile number 0 means nothing is there. In code, `Tile` on a level's board returns
 the properties of one position.
 
-Only `spritePath` affects where units walk so far. The adventurer ignores
-`traversable`, and nothing turns grass into a path yet.
+The adventurer ignores `traversable`, and nothing turns grass into a path yet.
 
 ### Start and end points
 
@@ -88,8 +87,10 @@ yet, and its commands reach only its own army. A blue line marks recruited units
 and the top left shows the army's size and command. Every map starts with new units
 and an empty army.
 
-Units keep to the sprite path, also when following. If the place behind or in front
-of the adventurer is off the path, a unit goes to the free path tile nearest to it.
+Units keep to the sprite path, except when following: then they cross any
+`traversable` tile, such as grass, but not a house. If the place behind or in front
+of the adventurer can't be walked on, a unit goes to the nearest free tile. Told to
+march, units on the grass return to the path first.
 
 `entities.json` lists the kinds of entity, under `adventurers` and `armyUnits`. You
 play the adventurer named `Hero`, and every start point gets the unit named `Walker`;

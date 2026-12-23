@@ -22,6 +22,8 @@ type Game struct {
 	levels *Levels
 	player *Adventurer
 	route  *Route
+	// ground is where units can follow the player, including off the sprite path.
+	ground *Route
 	// units are all the army units on the map, recruited or not.
 	units []*Unit
 
@@ -97,6 +99,7 @@ func NewGame() (*Game, error) {
 // leaves its army behind on the last level.
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
+	g.ground = NewGround(g.levels.current)
 	g.units = NewUnits(g.entities.units[startUnit], g.levels.current.Starts)
 	g.player.army = Army{}
 }
@@ -105,7 +108,9 @@ func (g *Game) startLevel() {
 // stay blocked.
 func (g *Game) toggleBlocked(tile image.Point) {
 	if g.levels.current.board.SpritePath(tile) {
-		g.route.SetBlocked(tile, !g.route.Blocked(tile))
+		blocked := !g.route.Blocked(tile)
+		g.route.SetBlocked(tile, blocked)
+		g.ground.SetBlocked(tile, blocked)
 	}
 }
 
@@ -146,7 +151,7 @@ func (g *Game) Update() error {
 		if c, ok := pressedCommand(inpututil.IsKeyJustPressed); ok {
 			g.player.Command(c)
 		}
-		g.player.LeadArmy(g.route)
+		g.player.LeadArmy(g.route, g.ground)
 		for _, u := range g.units {
 			if u.leader == nil {
 				u.Update(g.route)
