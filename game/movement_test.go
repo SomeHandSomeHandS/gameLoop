@@ -1,0 +1,82 @@
+package game
+
+import (
+	"testing"
+
+	"github.com/hajimehoshi/ebiten/v2"
+)
+
+func TestHeldDir(t *testing.T) {
+	tests := []struct {
+		name string
+		held map[ebiten.Key]int
+		dir  Dir
+		ok   bool
+	}{
+		{"none", nil, 0, false},
+		{"other key", map[ebiten.Key]int{ebiten.KeySpace: 5}, 0, false},
+		{"up", map[ebiten.Key]int{ebiten.KeyArrowUp: 1}, DirUp, true},
+		{"right", map[ebiten.Key]int{ebiten.KeyArrowRight: 30}, DirRight, true},
+		{"down", map[ebiten.Key]int{ebiten.KeyArrowDown: 30}, DirDown, true},
+		{"left", map[ebiten.Key]int{ebiten.KeyArrowLeft: 30}, DirLeft, true},
+		{"newest wins", map[ebiten.Key]int{ebiten.KeyArrowUp: 30, ebiten.KeyArrowRight: 2}, DirRight, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir, ok := heldDir(func(k ebiten.Key) int { return tt.held[k] })
+			if dir != tt.dir || ok != tt.ok {
+				t.Fatalf("got %v, %v; want %v, %v", dir, ok, tt.dir, tt.ok)
+			}
+		})
+	}
+}
+
+func TestWalk(t *testing.T) {
+	tests := []struct {
+		name         string
+		x, y         float64
+		dir          Dir
+		wantX, wantY float64
+	}{
+		{"up", 50, 50, DirUp, 50, 50 - walkSpeed},
+		{"right", 50, 50, DirRight, 50 + walkSpeed, 50},
+		{"down", 50, 50, DirDown, 50, 50 + walkSpeed},
+		{"left", 50, 50, DirLeft, 50 - walkSpeed, 50},
+		{"stops at top", 50, playerMinY, DirUp, 50, playerMinY},
+		{"stops at right", playerMaxX, 50, DirRight, playerMaxX, 50},
+		{"stops at bottom", 50, playerMaxY, DirDown, 50, playerMaxY},
+		{"stops at left", playerMinX, 50, DirLeft, playerMinX, 50},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := NewPlayer(tt.x, tt.y)
+			p.Walk(tt.dir, true)
+			if p.x != tt.wantX || p.y != tt.wantY {
+				t.Fatalf("got %v, %v; want %v, %v", p.x, p.y, tt.wantX, tt.wantY)
+			}
+			if !p.moving {
+				t.Fatal("expected the adventurer to be moving")
+			}
+		})
+	}
+}
+
+func TestWalkStopsWhenNoKeyIsHeld(t *testing.T) {
+	p := NewPlayer(50, 50)
+	p.Walk(DirLeft, true)
+	x, y := p.x, p.y
+	p.Walk(0, false)
+	if p.moving || p.x != x || p.y != y {
+		t.Fatalf("expected to stand still at %v, %v, got %+v", x, y, p)
+	}
+}
+
+func TestWalkUpAndDownKeepFacing(t *testing.T) {
+	p := NewPlayer(50, 50)
+	p.Walk(DirLeft, true)
+	p.Walk(DirUp, true)
+	p.Walk(DirDown, true)
+	if p.facing != DirLeft {
+		t.Fatalf("expected to keep facing left, got %v", p.facing)
+	}
+}

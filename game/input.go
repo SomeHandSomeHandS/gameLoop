@@ -52,20 +52,11 @@ func NewInput() (*Input, error) {
 	return &Input{}, nil
 }
 
-// Dir returns a currently pressed direction.
-// Dir returns false if no direction key is pressed.
+// Dir returns the direction currently held down.
+// Dir returns false if no direction is held.
 func (i *Input) Dir() (Dir, bool) {
-	if inpututil.IsKeyJustPressed(ebiten.KeyArrowUp) {
-		return DirUp, true
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft) {
-		return DirLeft, true
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyArrowRight) {
-		return DirRight, true
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyArrowDown) {
-		return DirDown, true
+	if dir, ok := heldDir(inpututil.KeyPressDuration); ok {
+		return dir, true
 	}
 	if i.mouseState == mouseStateSettled {
 		return i.mouseDir, true
@@ -74,6 +65,31 @@ func (i *Input) Dir() (Dir, bool) {
 		return i.touchDir, true
 	}
 	return 0, false
+}
+
+// heldDir returns the direction of the held arrow key. If several are held, the
+// most recently pressed one wins, so a new key turns the character at once.
+// pressDuration returns how many ticks a key has been held, or 0 if it is up.
+func heldDir(pressDuration func(ebiten.Key) int) (Dir, bool) {
+	arrowKeys := []struct {
+		key ebiten.Key
+		dir Dir
+	}{
+		{ebiten.KeyArrowUp, DirUp},
+		{ebiten.KeyArrowLeft, DirLeft},
+		{ebiten.KeyArrowRight, DirRight},
+		{ebiten.KeyArrowDown, DirDown},
+	}
+
+	var dir Dir
+	shortest := 0
+	for _, a := range arrowKeys {
+		d := pressDuration(a.key)
+		if d > 0 && (shortest == 0 || d < shortest) {
+			dir, shortest = a.dir, d
+		}
+	}
+	return dir, shortest > 0
 }
 
 func shouldEndGame(isPressed func(ebiten.Key) bool) bool {

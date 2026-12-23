@@ -122,6 +122,7 @@ func (g *Game) Update() error {
 
 		}
 		// update game state
+		g.player.Walk(g.input.Dir())
 
 	case ModeGameOver:
 		return ebiten.Termination
