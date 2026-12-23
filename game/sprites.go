@@ -8,9 +8,9 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-const(
-	spriteSize = 10
-)
+// spriteSize is the width and height of one frame. The sheet is 13 frames wide
+// and 8 animation rows tall.
+const spriteSize = 32
 
 type Sprites struct {
 	spriteImage *ebiten.Image
@@ -48,4 +48,10 @@ func (s *Sprites) init(spritePath string) error {
 func (s *Sprites) GetSpriteImage() *ebiten.Image {
 
 	return s.spriteImage
+}
+
+// frame returns one frame of the sprite sheet.
+func (s *Sprites) frame(row, col int) *ebiten.Image {
+	x, y := col*spriteSize, row*spriteSize
+	return s.spriteImage.SubImage(image.Rect(x, y, x+spriteSize, y+spriteSize)).(*ebiten.Image)
 }
