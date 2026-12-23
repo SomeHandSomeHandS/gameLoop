@@ -31,7 +31,7 @@ func TestHeldDir(t *testing.T) {
 	}
 }
 
-func TestStep(t *testing.T) {
+func TestWalk(t *testing.T) {
 	tests := []struct {
 		name         string
 		x, y         float64
@@ -42,17 +42,41 @@ func TestStep(t *testing.T) {
 		{"right", 50, 50, DirRight, 50 + walkSpeed, 50},
 		{"down", 50, 50, DirDown, 50, 50 + walkSpeed},
 		{"left", 50, 50, DirLeft, 50 - walkSpeed, 50},
-		{"stops at top", 50, 0, DirUp, 50, 0},
-		{"stops at right", 100, 50, DirRight, 100, 50},
-		{"stops at bottom", 50, 100, DirDown, 50, 100},
-		{"stops at left", 0, 50, DirLeft, 0, 50},
+		{"stops at top", 50, playerMinY, DirUp, 50, playerMinY},
+		{"stops at right", playerMaxX, 50, DirRight, playerMaxX, 50},
+		{"stops at bottom", 50, playerMaxY, DirDown, 50, playerMaxY},
+		{"stops at left", playerMinX, 50, DirLeft, playerMinX, 50},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			x, y := step(tt.x, tt.y, tt.dir, 100, 100)
-			if x != tt.wantX || y != tt.wantY {
-				t.Fatalf("got %v, %v; want %v, %v", x, y, tt.wantX, tt.wantY)
+			p := NewPlayer(tt.x, tt.y)
+			p.Walk(tt.dir, true)
+			if p.x != tt.wantX || p.y != tt.wantY {
+				t.Fatalf("got %v, %v; want %v, %v", p.x, p.y, tt.wantX, tt.wantY)
+			}
+			if !p.moving {
+				t.Fatal("expected the adventurer to be moving")
 			}
 		})
+	}
+}
+
+func TestWalkStopsWhenNoKeyIsHeld(t *testing.T) {
+	p := NewPlayer(50, 50)
+	p.Walk(DirLeft, true)
+	x, y := p.x, p.y
+	p.Walk(0, false)
+	if p.moving || p.x != x || p.y != y {
+		t.Fatalf("expected to stand still at %v, %v, got %+v", x, y, p)
+	}
+}
+
+func TestWalkUpAndDownKeepFacing(t *testing.T) {
+	p := NewPlayer(50, 50)
+	p.Walk(DirLeft, true)
+	p.Walk(DirUp, true)
+	p.Walk(DirDown, true)
+	if p.facing != DirLeft {
+		t.Fatalf("expected to keep facing left, got %v", p.facing)
 	}
 }
