@@ -20,10 +20,11 @@ type Mode int
 type Game struct {
 	input   *Input
 	levels  *Levels
-	sprites *Sprites
 	player  *Player
 	route   *Route
 	walkers []*Walker
+
+	adventurers map[string]Adventurer
 
 	mode          Mode
 	gameOverCount int
@@ -33,9 +34,7 @@ type Game struct {
 	keys       []ebiten.Key
 }
 
-var (
-	tilesImage, spriteImage *ebiten.Image
-)
+var tilesImage *ebiten.Image
 
 const (
 	screenWidth  = 240
@@ -47,8 +46,8 @@ const (
 )
 
 const (
-	tileSize        = 16
-	ModeTitle  Mode = iota
+	tileSize       = 16
+	ModeTitle Mode = iota
 	ModeGame
 	ModeGameOver
 )
@@ -82,14 +81,12 @@ func NewGame() (*Game, error) {
 		return nil, err
 	}
 
-	g.sprites, err = InitSprites()
+	g.adventurers, err = loadAdventurers(adventurersFile)
 	if err != nil {
 		return nil, err
 	}
 
-	spriteImage = g.sprites.spriteImage
-
-	g.player = NewPlayer(playerStartX, playerStartY)
+	g.player = NewPlayer(g.adventurers[playerAdventurer], playerStartX, playerStartY)
 	g.startLevel()
 
 	return g, nil
@@ -98,7 +95,7 @@ func NewGame() (*Game, error) {
 // startLevel puts the current level's walkers on their start points.
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
-	g.walkers = NewWalkers(g.levels.current.Starts)
+	g.walkers = NewWalkers(g.adventurers[walkerAdventurer], g.levels.current.Starts)
 }
 
 // toggleBlocked blocks or opens a sprite path tile during play. Other tiles
@@ -155,9 +152,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.drawBlockedTiles(screen)
 
 	for _, w := range g.walkers {
-		w.Draw(screen, g.sprites)
+		w.Draw(screen)
 	}
-	g.player.Draw(screen, g.sprites)
+	g.player.Draw(screen)
 
 	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f", ebiten.ActualTPS()))
 }

@@ -11,7 +11,7 @@ func updateTimes(t *testing.T, w *Walker, r *Route, ticks int) {
 	for range ticks {
 		x, y := w.sprite.x, w.sprite.y
 		w.Update(r)
-		if d := math.Abs(w.sprite.x-x) + math.Abs(w.sprite.y-y); d > walkerSpeed {
+		if d := math.Abs(w.sprite.x-x) + math.Abs(w.sprite.y-y); d > testSpeed {
 			t.Fatalf("walker jumped %v pixels in one tick", d)
 		}
 	}
@@ -25,12 +25,12 @@ func checkStandingOn(t *testing.T, w *Walker, tile image.Point) {
 	}
 }
 
-const ticksPerTile = tileSize / walkerSpeed
+const ticksPerTile = tileSize / testSpeed
 
 func TestWalker_ReachesEndAndStops(t *testing.T) {
 	end := image.Pt(3, 2)
 	r := NewRoute(testLevel([]image.Point{end}))
-	w := NewWalker(image.Pt(0, 0))
+	w := NewWalker(testAdventurer, image.Pt(0, 0))
 
 	updateTimes(t, w, r, ticksPerTile)
 	if !w.sprite.moving {
@@ -51,7 +51,7 @@ func TestWalker_ReachesEndAndStops(t *testing.T) {
 func TestWalker_TurnsBackWhenTileAheadIsBlocked(t *testing.T) {
 	end := image.Pt(4, 0)
 	r := NewRoute(testLevel([]image.Point{end}))
-	w := NewWalker(image.Pt(0, 0))
+	w := NewWalker(testAdventurer, image.Pt(0, 0))
 
 	updateTimes(t, w, r, ticksPerTile/2)
 	r.SetBlocked(image.Pt(1, 0), true)
@@ -66,7 +66,7 @@ func TestWalker_TurnsBackWhenTileAheadIsBlocked(t *testing.T) {
 func TestWalker_LeavesTileBlockedUnderIt(t *testing.T) {
 	end := image.Pt(4, 0)
 	r := NewRoute(testLevel([]image.Point{end}))
-	w := NewWalker(image.Pt(0, 0))
+	w := NewWalker(testAdventurer, image.Pt(0, 0))
 
 	r.SetBlocked(image.Pt(0, 0), true)
 	updateTimes(t, w, r, 10*ticksPerTile)
@@ -76,7 +76,7 @@ func TestWalker_LeavesTileBlockedUnderIt(t *testing.T) {
 func TestWalker_WaitsForWayThrough(t *testing.T) {
 	start, end := image.Pt(0, 0), image.Pt(4, 0)
 	r := NewRoute(testLevel([]image.Point{end}, column(2, 0, mapHeight-1)...))
-	w := NewWalker(start)
+	w := NewWalker(testAdventurer, start)
 
 	updateTimes(t, w, r, 5*ticksPerTile)
 	checkStandingOn(t, w, start)

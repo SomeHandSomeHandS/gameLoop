@@ -25,9 +25,12 @@ func (a animation) frameAt(tick int) int {
 	return tick / a.ticksPerFrame % a.frames
 }
 
-// Player is the adventurer.
+// Player is an adventurer on the map.
 type Player struct {
-	// x and y are the top-left corner of the sprite's frame, in screen pixels.
+	adventurer Adventurer
+
+	// x and y are the top-left corner of the sprite's frame, in screen pixels,
+	// before scaling it to the adventurer's size.
 	x, y float64
 
 	// facing mirrors the sprite when it is DirLeft. The sheet only has art facing
@@ -40,9 +43,9 @@ type Player struct {
 	tick int
 }
 
-// NewPlayer places the adventurer at x, y, standing idle.
-func NewPlayer(x, y float64) *Player {
-	return &Player{x: x, y: y, facing: DirRight, anim: idleAnimation}
+// NewPlayer places an adventurer at x, y, standing idle.
+func NewPlayer(adventurer Adventurer, x, y float64) *Player {
+	return &Player{adventurer: adventurer, x: x, y: y, facing: DirRight, anim: idleAnimation}
 }
 
 // Update advances the animation by one tick, starting over from the first frame
@@ -60,13 +63,17 @@ func (p *Player) Update() {
 	p.tick++
 }
 
-// Draw draws the current animation frame at the player's position.
-func (p *Player) Draw(screen *ebiten.Image, sprites *Sprites) {
+// Draw draws the current animation frame at the player's position. Bigger and
+// smaller adventurers keep their feet in the same place.
+func (p *Player) Draw(screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
 	if p.facing == DirLeft {
 		op.GeoM.Scale(-1, 1)
 		op.GeoM.Translate(bodyWidth, 0)
 	}
-	op.GeoM.Translate(p.x, p.y)
-	screen.DrawImage(sprites.frame(p.anim.row, p.anim.frameAt(p.tick)), op)
+	scale := p.adventurer.Size.scale()
+	op.GeoM.Translate(-bodyWidth/2, -spriteSize)
+	op.GeoM.Scale(scale, scale)
+	op.GeoM.Translate(p.x+bodyWidth/2, p.y+spriteSize)
+	screen.DrawImage(p.adventurer.sprites.frame(p.anim.row, p.anim.frameAt(p.tick)), op)
 }

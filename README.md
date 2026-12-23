@@ -12,8 +12,8 @@ You need Go 1.24 or newer. On Linux, Ebitengine also needs a C compiler and a
 few system libraries; see its
 [install guide](https://ebitengine.org/en/documents/install.html).
 
-Run it from the repository root, because the game opens `config.json`, the
-sprite sheet and the maps in `levels/` by relative path:
+Run it from the repository root, because the game opens `config.json`,
+`adventurers.json`, the sprite sheets and the maps in `levels/` by relative path:
 
 ```sh
 go run ./cmd
@@ -71,6 +71,28 @@ Positions count from 0 at the top left. To change the route from code while a
 level is running, call `SetBlocked` or `SetEnds` on the game's `Route`; sprites
 already walking follow the new route from the next tile. A sprite with no way
 through waits until one opens.
+
+## Adventurers
+
+`adventurers.json` lists the adventurers. Each has its own sprite sheet and stats.
+You play the one named `Hero`, and the walking sprites are all the one named
+`Walker`; the two names are set in `game/adventurer.go`.
+
+| Field | Meaning |
+| --- | --- |
+| `name` | What the adventurer is called; no two can share a name |
+| `spriteSheet` | Its sprite sheet, relative to `adventurers.json` |
+| `health` | More than 0 |
+| `armor`, `defense`, `strength`, `attack` | 0 or more |
+| `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second |
+| `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.5 or 2 times the art's size |
+
+Only `speed` and `size` change the game so far. The others are loaded, but there
+is no combat to use them yet.
+
+Every sheet needs the same layout as `adventurer_sprite_sheet_v1.1.png`: 32 by 32
+frames facing right, with 13 standing frames in the first row and 8 running frames
+in the second.
 
 ## Tests
 
