@@ -57,7 +57,7 @@ func TestWalk(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p := NewPlayer(testAdventurer, tt.x, tt.y)
+			p := NewAdventurer(testEntity, tt.x, tt.y)
 			p.Walk(tt.dir, true)
 			if p.x != tt.wantX || p.y != tt.wantY {
 				t.Fatalf("got %v, %v; want %v, %v", p.x, p.y, tt.wantX, tt.wantY)
@@ -70,7 +70,7 @@ func TestWalk(t *testing.T) {
 }
 
 func TestWalkStopsWhenNoKeyIsHeld(t *testing.T) {
-	p := NewPlayer(testAdventurer, 50, 50)
+	p := NewAdventurer(testEntity, 50, 50)
 	p.Walk(DirLeft, true)
 	x, y := p.x, p.y
 	p.Walk(0, false)
@@ -80,7 +80,7 @@ func TestWalkStopsWhenNoKeyIsHeld(t *testing.T) {
 }
 
 func TestWalkUpAndDownKeepFacing(t *testing.T) {
-	p := NewPlayer(testAdventurer, 50, 50)
+	p := NewAdventurer(testEntity, 50, 50)
 	p.Walk(DirLeft, true)
 	p.Walk(DirUp, true)
 	p.Walk(DirDown, true)

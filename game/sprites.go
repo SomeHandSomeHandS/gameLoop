@@ -11,7 +11,30 @@ import (
 // spriteSize is the width and height of one frame.
 const spriteSize = 32
 
-// Sprites is one adventurer's sprite sheet. All sheets share the same layout,
+// animation is a run of frames along one row of the sprite sheet.
+type animation struct {
+	row           int
+	frames        int
+	ticksPerFrame int
+}
+
+var (
+	idleAnimation = animation{row: 0, frames: 13, ticksPerFrame: 8}
+	runAnimation  = animation{row: 1, frames: 8, ticksPerFrame: 6}
+)
+
+// bodyWidth is twice the distance from a frame's left edge to the middle of the
+// entity's body, which sits left of the frame's center. Mirroring across it
+// keeps the body in place when the entity turns around.
+const bodyWidth = 28
+
+// frameAt returns the column to show after the given number of ticks, looping
+// back to the first frame at the end of the row.
+func (a animation) frameAt(tick int) int {
+	return tick / a.ticksPerFrame % a.frames
+}
+
+// Sprites is one entity's sprite sheet. All sheets share the same layout,
 // with one animation per row.
 type Sprites struct {
 	spriteImage *ebiten.Image

@@ -2,8 +2,9 @@
 
 A small 2D tile game written in Go with [Ebitengine](https://ebitengine.org/).
 It is at an early stage: you walk an animated adventurer around a tile map of a
-house and a path, and a button press moves on to the next map. Other sprites walk by
-themselves along the dirt paths, from the map's start points to its end points.
+house and a path, and a button press moves on to the next map. Army units walk by
+themselves along the dirt paths, from the map's start points to its end points,
+until the adventurer recruits and commands them.
 The adventurer has no collision yet, so it can still walk over the house.
 
 ## Running it
@@ -13,7 +14,7 @@ few system libraries; see its
 [install guide](https://ebitengine.org/en/documents/install.html).
 
 Run it from the repository root, because the game opens `config.json`,
-`adventurers.json`, the sprite sheets and the maps in `levels/` by relative path:
+`entities.json`, the sprite sheets and the maps in `levels/` by relative path:
 
 ```sh
 go run ./cmd
@@ -25,7 +26,12 @@ go run ./cmd
 | --- | --- | --- |
 | Space, left click, tap, or gamepad A/B | Start | Switch to the next map, up to the last one |
 | Arrow keys (hold) | Nothing | Walk |
-| Right click | Nothing | Block or open a path tile, which reroutes the walking sprites |
+| R | Nothing | Recruit the units within 4 tiles |
+| 1 | Nothing | Army follows behind the adventurer |
+| 2 | Nothing | Army follows in front of the adventurer |
+| 3 | Nothing | Army stops |
+| 4 | Nothing | Army marches to the end point |
+| Right click | Nothing | Block or open a path tile, which reroutes the units |
 | E | Nothing | Quit |
 
 The starting screen already shows the map, so the first press has no visible
@@ -47,7 +53,7 @@ All maps share it, and every tile number used in a map has to be in it.
 | --- | --- |
 | `name` | What the tile is |
 | `sprites` | The tile numbers that show it, counted across the tile sheet from 0 at the top left |
-| `spritePath` | Walking sprites keep to these tiles, like the dirt path |
+| `spritePath` | Units keep to these tiles, like the dirt path |
 | `canBecomeSpritePath` | It can be turned into a sprite path, like grass |
 | `traversable` | It can be crossed, unlike a house. A sprite path has to be traversable |
 
@@ -55,36 +61,47 @@ Where layers overlap, the top one decides, so a house on grass counts as house.
 Tile number 0 means nothing is there. In code, `Tile` on a level's board returns
 the properties of one position.
 
-Only `spritePath` affects where sprites walk so far. The adventurer ignores
+Only `spritePath` affects where units walk so far. The adventurer ignores
 `traversable`, and nothing turns grass into a path yet.
 
-### Walking sprites
+### Start and end points
 
-These fields in a map file set where sprites walk. All of them are optional.
+These fields in a map file set where units walk. All of them are optional.
 
 | Field | Meaning |
 | --- | --- |
-| `starts` | Sprite path tiles where sprites set off, one sprite each, such as `{"x": 0, "y": 3}` |
-| `ends` | Sprite path tiles where sprites can finish; each sprite heads for the nearest one it can reach |
+| `starts` | Sprite path tiles where units set off, one each, such as `{"x": 0, "y": 3}` |
+| `ends` | Sprite path tiles where units can finish; each unit heads for the nearest one it can reach |
 
 Positions count from 0 at the top left. To change the route from code while a
-level is running, call `SetBlocked` or `SetEnds` on the game's `Route`; sprites
-already walking follow the new route from the next tile. A sprite with no way
+level is running, call `SetBlocked` or `SetEnds` on the game's `Route`; units
+already walking follow the new route from the next tile. A unit with no way
 through waits until one opens.
 
-## Adventurers
+## Adventurers and armies
 
-`adventurers.json` lists the adventurers. Each has its own sprite sheet and stats.
-You play the one named `Hero`, and the walking sprites are all the one named
-`Walker`; the two names are set in `game/adventurer.go`.
+Adventurers and army units are both entities, so they have the same properties. A
+player controls an adventurer, while units walk by themselves.
+
+Each adventurer leads one army. It can recruit only units that nobody has recruited
+yet, and its commands reach only its own army. A blue line marks recruited units,
+and the top left shows the army's size and command. Every map starts with new units
+and an empty army.
+
+Units keep to the sprite path, also when following. If the place behind or in front
+of the adventurer is off the path, a unit goes to the free path tile nearest to it.
+
+`entities.json` lists the kinds of entity, under `adventurers` and `armyUnits`. You
+play the adventurer named `Hero`, and every start point gets the unit named `Walker`;
+the two names are set in `game/entity.go`.
 
 | Field | Meaning |
 | --- | --- |
-| `name` | What the adventurer is called; no two can share a name |
-| `spriteSheet` | Its sprite sheet, relative to `adventurers.json` |
+| `name` | What the entity is called; no two in the same list can share a name |
+| `spriteSheet` | Its sprite sheet, relative to `entities.json` |
 | `health` | More than 0 |
 | `armor`, `defense`, `strength`, `attack` | 0 or more |
-| `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second |
+| `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second. Units need more than their adventurer to get in front of it |
 | `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.5 or 2 times the art's size |
 
 Only `speed` and `size` change the game so far. The others are loaded, but there
