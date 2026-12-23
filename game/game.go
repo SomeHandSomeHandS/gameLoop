@@ -70,11 +70,7 @@ func NewGame() (*Game, error) {
 		return nil, err
 	}
 
-	g.levels, err = InitLevels()
-	if err != nil {
-		return nil, err
-	}
-	err = g.levels.getLevels()
+	g.levels, err = InitLevels(levelsDir)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +126,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	// For more detail, see https://pkg.go.dev/github.com/hajimehoshi/ebiten/v2#Image.DrawImage
 	const xCount = screenWidth / tileSize
 	// TODO wtf levels array
-	for _, l := range g.levels.layers {
+	for _, l := range g.levels.current.Layers {
 		for i, t := range l {
 			op := &ebiten.DrawImageOptions{}
 			op.GeoM.Translate(float64((i%xCount)*tileSize), float64((i/xCount)*tileSize))
