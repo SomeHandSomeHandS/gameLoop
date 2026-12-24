@@ -1,5 +1,7 @@
 package game
 
+import "math"
+
 // An entity's body is smaller than the sprite's frame. These are how far it
 // reaches from the middle of its feet at medium size, whichever way it faces.
 const (
@@ -10,16 +12,16 @@ const (
 
 // Walk moves the adventurer one tick in dir, stopping at the screen edges
 // and in front of full tiles.
-// If walking is false the adventurer stands still.
+// If walking is false or it has no tiles left, the adventurer stands still.
 func (a *Adventurer) Walk(dir Dir, walking bool) {
-	a.moving = walking
+	a.moving = walking && a.tilesLeft > 0
 	a.waiting = false
-	if !walking {
+	if !a.moving {
 		return
 	}
 
 	a.heading = dir
-	speed := a.Speed
+	speed := min(a.Speed, a.tilesLeft*tileSize)
 	x, y, tile := a.x, a.y, a.tile()
 	switch dir {
 	case DirUp:
@@ -46,4 +48,5 @@ func (a *Adventurer) Walk(dir Dir, walking bool) {
 		a.x, a.y = x, y
 		a.moving, a.waiting = false, true
 	}
+	a.tilesLeft -= (math.Abs(a.x-x) + math.Abs(a.y-y)) / tileSize
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -121,6 +122,10 @@ type Entity struct {
 	// moving selects the run animation instead of the idle one.
 	moving bool
 
+	// tilesLeft is how many more tiles it can move in this main phase. It has no
+	// limit until a main phase starts.
+	tilesLeft float64
+
 	anim animation
 	tick int
 }
@@ -131,6 +136,7 @@ func (e Entity) placedAt(x, y float64) Entity {
 	e.shift = offset{}
 	e.facing = DirRight
 	e.moving = false
+	e.tilesLeft = math.Inf(1)
 	e.anim, e.tick = idleAnimation, 0
 	return e
 }

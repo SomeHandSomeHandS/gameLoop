@@ -25,9 +25,9 @@ go run ./cmd
 | Input | On start | While playing |
 | --- | --- | --- |
 | Space, left click, tap, or gamepad A/B | Start | Switch to the next map, up to the last one |
-| Arrow keys (hold) | Nothing | Walk |
-| R | Nothing | Recruit the units within 4 tiles |
-| 1 | Nothing | Army follows behind the adventurer |
+| Arrow keys (hold) | Nothing | Walk, in the main phase |
+| R | Nothing | Recruit the units within 4 tiles, in the standby phase |
+| 1 | Nothing | Army follows behind the adventurer; all commands are for the standby phase |
 | 2 | Nothing | Army follows in front of the adventurer |
 | 3 | Nothing | Army stops |
 | 4 | Nothing | Army marches to the end point |
@@ -41,11 +41,24 @@ effect, but the adventurer only walks after it.
 
 While you play, the game loops through six phases: start, standby, main, combat,
 second and end, then start again. The top left shows the current one. The loop
-begins with the first press and carries on when the map changes.
+begins with the first press and starts over when the map changes.
 
-Each phase lasts 5 ticks. There are 60 ticks a second, so a phase takes about 0.08
-seconds and the whole loop half a second. The lengths are set one by one in
-`game/phase.go`. The phases don't change what anyone can do yet.
+| Phase | Ticks | What can happen |
+| --- | --- | --- |
+| Start | 5 | Nothing yet |
+| Standby | 180 | Recruit units and command the army |
+| Main | 120 | The adventurer and all units move |
+| Combat | 5 | Nothing yet |
+| Second | 5 | Nothing yet |
+| End | 5 | Nothing yet |
+
+There are 60 ticks a second. The lengths are set one by one in `game/phase.go`. Keys
+pressed in a phase that doesn't allow them do nothing.
+
+In one main phase, everyone can move 2 tiles for each point of speed, rounded down to
+whole tiles, but at least 1. An army counts with the speed of its slowest unit. The 2
+is `tilesPerSpeed` in `game/phase.go`. Units always end the phase on a whole tile, so
+they don't set off when there is too little time left to get to the next one.
 
 ## Maps
 

@@ -32,7 +32,7 @@ type Game struct {
 
 	entities *Entities
 
-	// phases runs only while playing, and carries on across map changes.
+	// phases runs only while playing, and starts over on every map.
 	phases PhaseLoop
 
 	mode          Mode
@@ -101,13 +101,14 @@ func NewGame() (*Game, error) {
 	return g, nil
 }
 
-// startLevel puts new units on the current level's start points. The adventurer
-// leaves its army behind on the last level.
+// startLevel puts new units on the current level's start points and starts over
+// from the start phase. The adventurer leaves its army behind on the last level.
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
 	g.ground = NewGround(g.levels.current)
 	g.units = NewUnits(g.entities.units[startUnit], g.levels.current.Starts)
 	g.player.army = Army{}
+	g.phases = PhaseLoop{}
 	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
 }
 
@@ -150,27 +151,64 @@ func (g *Game) Update() error {
 		if tile, ok := blockedTileClick(); ok {
 			g.toggleBlocked(tile)
 		}
-		// update game state
-		g.player.Walk(g.input.Dir())
-		if shouldRecruit(inpututil.IsKeyJustPressed) {
-			g.player.Recruit(g.units)
-		}
-		if c, ok := pressedCommand(inpututil.IsKeyJustPressed); ok {
-			g.player.Command(c)
-		}
-		g.player.LeadArmy(g.route, g.ground)
-		for _, u := range g.units {
-			if u.leader == nil {
-				u.Update(g.route)
-			}
-		}
-		g.crowd.arrange()
-		g.phases.Update()
+		g.playTick(g.input.Orders())
 
 	case ModeGameOver:
 		return ebiten.Termination
 	}
 	return nil
+}
+
+// playTick plays one tick of the current phase. Orders that the phase doesn't
+// allow are ignored.
+func (g *Game) playTick(o Orders) {
+	if g.phases.current == PhaseMain {
+		g.move(o)
+	} else {
+		g.player.Walk(0, false)
+		for _, u := range g.units {
+			u.Halt()
+		}
+	}
+	if g.phases.current == PhaseStandby {
+		if o.recruit {
+			g.player.Recruit(g.units)
+		}
+		if o.commanding {
+			g.player.Command(o.command)
+		}
+	}
+	g.crowd.arrange()
+	g.phases.Update()
+}
+
+// move plays one tick of the main phase, in which everyone can move as many
+// tiles as their speed allows.
+func (g *Game) move(o Orders) {
+	if g.phases.starting() {
+		g.player.tilesLeft = tilesPerTurn(g.player.Speed)
+		for _, u := range g.units {
+			speed := u.Speed
+			if u.leader != nil {
+				speed = u.leader.army.speed()
+			}
+			u.tilesLeft = tilesPerTurn(speed)
+		}
+	}
+	for _, u := range g.units {
+		if float64(g.phases.ticksLeft())*u.pace() < tileSize {
+			// It wouldn't reach another tile before the phase ends.
+			u.tilesLeft = 0
+		}
+	}
+
+	g.player.Walk(o.dir, o.walking)
+	g.player.LeadArmy(g.route, g.ground)
+	for _, u := range g.units {
+		if u.leader == nil {
+			u.Update(g.route)
+		}
+	}
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {

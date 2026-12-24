@@ -37,6 +37,14 @@ func NewUnits(entity Entity, starts []image.Point) []*Unit {
 	return units
 }
 
+// pace returns the slowest speed that the unit might walk at.
+func (u *Unit) pace() float64 {
+	if u.leader == nil {
+		return u.Speed
+	}
+	return min(u.leader.army.speed(), u.leader.Speed)
+}
+
 // Halt keeps the unit where it is, even between two tiles.
 func (u *Unit) Halt() {
 	u.moving = false
@@ -60,11 +68,16 @@ func (u *Unit) walk(route *Route, speed float64) {
 	x, y := unitPosition(u.to)
 	if u.x == x && u.y == y {
 		u.from = u.to
+		if u.tilesLeft < 1 {
+			u.moving = false
+			return
+		}
 		dir, ok := u.nextStep(route)
 		if !ok {
 			u.moving = false
 			return
 		}
+		u.tilesLeft--
 		u.heading = dir
 		u.to = u.to.Add(dirSteps[dir])
 		x, y = unitPosition(u.to)

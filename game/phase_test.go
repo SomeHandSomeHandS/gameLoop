@@ -8,7 +8,7 @@ func TestPhaseLoop_GoesThroughPhasesInOrder(t *testing.T) {
 	var l PhaseLoop
 	for round := range 3 {
 		for _, want := range order {
-			for tick := range 5 {
+			for tick := range phases[want].ticks {
 				if l.current != want {
 					t.Fatalf("round %d, tick %d: expected %v phase, got %v", round, tick, want, l.current)
 				}

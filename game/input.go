@@ -54,6 +54,27 @@ func NewInput() (*Input, error) {
 	return &Input{}, nil
 }
 
+// Orders is what the player tells the adventurer and its army to do in one tick.
+type Orders struct {
+	// dir is only set while walking, and command while commanding.
+	dir     Dir
+	walking bool
+
+	recruit bool
+
+	command    Command
+	commanding bool
+}
+
+// Orders returns the orders for the keys pressed in this tick.
+func (i *Input) Orders() Orders {
+	var o Orders
+	o.dir, o.walking = i.Dir()
+	o.recruit = shouldRecruit(inpututil.IsKeyJustPressed)
+	o.command, o.commanding = pressedCommand(inpututil.IsKeyJustPressed)
+	return o
+}
+
 // Dir returns the direction currently held down.
 // Dir returns false if no direction is held.
 func (i *Input) Dir() (Dir, bool) {
