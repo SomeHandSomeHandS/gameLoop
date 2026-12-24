@@ -46,7 +46,7 @@ func TestOpponent(t *testing.T) {
 		{"outnumbered", 9, 5, nil},
 		{"closest one below", 5, 4, []int{5}},
 		{"closest one above", 1, 3, []int{1, 2}},
-		{"tie goes to the higher one", 3, 4, []int{3}},
+		{"tie goes to the lower one", 3, 2, []int{3}},
 		{"nobody left", 3, 0, []int{1, 2, 3, 4, 5}},
 	} {
 		for i, e := range enemies {

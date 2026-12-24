@@ -105,8 +105,8 @@ func TestEnemy_BlocksItsTile(t *testing.T) {
 	for range 5 * ticksPerTile {
 		a.Walk(DirRight, true)
 	}
-	if a.tile() != image.Pt(4, 5) || a.waiting {
-		t.Fatalf("adventurer is on %v, waiting=%v", a.tile(), a.waiting)
+	if a.tile() != image.Pt(4, 5) {
+		t.Fatalf("adventurer is on %v, want in front of the enemy", a.tile())
 	}
 
 	r := NewRoute(level)

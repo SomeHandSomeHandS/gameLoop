@@ -11,11 +11,10 @@ const (
 )
 
 // Walk moves the adventurer one tick in dir, stopping at the screen edges
-// and in front of full tiles.
+// and in front of enemies. A full tile doesn't stop it, as it takes up no space.
 // If walking is false or it has no tiles left, the adventurer stands still.
 func (a *Adventurer) Walk(dir Dir, walking bool) {
 	a.moving = walking && a.tilesLeft > 0
-	a.waiting = false
 	if !a.moving {
 		return
 	}
@@ -44,9 +43,7 @@ func (a *Adventurer) Walk(dir Dir, walking bool) {
 	a.x = min(max(a.x, bodyLeft*scale-feetX), screenWidth-bodyRight*scale-feetX)
 	a.y = min(max(a.y, bodyUp*scale-feetY), screenHeight-feetY)
 
-	if a.tile() != tile && !a.fits(a.tile()) {
-		// The army can make room on a full tile, but not on an enemy's.
-		a.waiting = !a.crowd.enemyOn(a.tile())
+	if a.tile() != tile && a.crowd != nil && a.crowd.enemyOn(a.tile()) {
 		a.x, a.y = x, y
 		a.moving = false
 	}

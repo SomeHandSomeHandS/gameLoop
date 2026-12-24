@@ -87,13 +87,25 @@ func (c *Crowd) enemyOn(p image.Point) bool {
 	})
 }
 
-// used returns how much space is taken on each tile, leaving out one entity. With
+// enemies returns all the enemies on the map.
+func (c *Crowd) enemies() []*Enemy {
+	var enemies []*Enemy
+	for _, m := range c.members {
+		if e, ok := m.(*Enemy); ok {
+			enemies = append(enemies, e)
+		}
+	}
+	return enemies
+}
+
+// used returns how much space is taken on each tile, leaving out one entity and the
+// adventurer, who doesn't count. With
 // standingOnly it also leaves out everyone who is moving, and so about to make room.
 func (c *Crowd) used(except *Entity, standingOnly bool) [tilesPerLayer]float64 {
 	var used [tilesPerLayer]float64
 	for _, m := range c.members {
 		e := m.entity()
-		if e == except || standingOnly && e.moving {
+		if _, ok := m.(*Adventurer); ok || e == except || standingOnly && e.moving {
 			continue
 		}
 		tiles := m.occupied()

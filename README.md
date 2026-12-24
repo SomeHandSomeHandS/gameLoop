@@ -67,6 +67,13 @@ the grass, it returns to the path. In the next main phase it tries again. The sa
 goes for an army that marches: units off the path return to it first, as far as their
 speed lets them.
 
+Once the adventurer stops next to an enemy, the units that follow spread out onto free
+tiles next to that enemy army, on the grass too, so that they take part in the fight. The
+same happens when the first marching units get to an end point next to an enemy. A unit
+picks from the tiles that it has the speed and time left to get to: first those with the
+fewest others of its army, then the closest. One that can't get to any goes as close as it
+can on the path, and tries again in the next main phase.
+
 ### Combat
 
 A fight is one army against one enemy army, however many are in them, when someone from
@@ -87,7 +94,7 @@ is `maxFights` in `game/fight.go`.
 
 Everyone in an army has a position in it, counted from 1, and it shows next to their feet
 in the adventurer's army and in enemy armies. The adventurer is 1, followed by its units
-in the order they were recruited. Enemies go by their order in the map file. When someone
+in the order they were recruited, also when the adventurer isn't in the fight. Enemies go by their order in the map file. When someone
 falls, the ones behind move up after the battle.
 
 Only those take part who have made it to a tile next to the other army by the end of the
@@ -95,7 +102,7 @@ main phase. Everyone further back sits the fight out: they don't hit, and nobody
 
 In each fight, everyone who takes part hits once, at the opponent with the same position. If
 that one isn't in the fight or has fallen, or their army is bigger, they hit the closest
-position, and the higher one of two that are equally close. So with all of 5 against 3, positions
+position, and the lower one of two that are equally close. So with all of 5 against 3, positions
 3, 4 and 5 all hit position 3, and nobody hits 4 and 5. The rules are in `game/ranks.go`.
 
 Whoever is next to two enemy armies is in two fights and hits in both. Hits in fights that run together land at the same
@@ -195,7 +202,7 @@ through waits until one opens.
 
 ### Full tiles
 
-The entities on a tile can't take up more space together than its `capacity`. How
+The units on a tile can't take up more space together than its `capacity`. How
 much each one takes up depends on its size:
 
 | Size | Space |
@@ -213,8 +220,7 @@ or a single very large one. The sizes are set in `game/entity.go`.
 - A unit goes around tiles filled by entities that are standing still, and to
   another end point if the nearest one is full. If there is no other way, it goes as
   close as it can and waits for room.
-- The adventurer stops in front of a full tile. If its own army is following and in
-  the way, the army moves on to let it through.
+- The adventurer takes up no space and can walk onto a full tile, but not onto an enemy's.
 - Entities that are already too many for a tile when a map starts stay there, but
   nobody else can join them.
 

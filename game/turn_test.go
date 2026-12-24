@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"slices"
 	"testing"
 )
 
@@ -244,5 +245,131 @@ func TestTurn_ReturnsToPathIfItCantCatchUp(t *testing.T) {
 	playUntil(t, g, PhaseCombat)
 	if !path(u.to) {
 		t.Errorf("unit stayed on the grass at %v", u.to)
+	}
+}
+
+// spreadGame puts three enemies in a row, with the adventurer two tiles in front of the
+// middle one and an army in line behind.
+func spreadGame(t *testing.T, units int) *Game {
+	var line []image.Point
+	for i := range units {
+		line = append(line, image.Pt(7, 11+i%3))
+	}
+	g := followGame(t, CommandFollowBehind, image.Pt(7, 10), line...)
+	g.enemies = testEnemies(1000, image.Pt(6, 8), image.Pt(7, 8), image.Pt(8, 8))
+	g.crowd.addEnemies(g.enemies)
+	return g
+}
+
+func inFight(g *Game) []int {
+	var positions []int
+	for _, f := range g.battle.waiting {
+		for _, m := range f.members {
+			positions = append(positions, m.position)
+		}
+	}
+	return positions
+}
+
+func TestTurn_ArmySpreadsOutToFight(t *testing.T) {
+	g := spreadGame(t, 3)
+	for _, u := range g.units {
+		u.Speed = 2
+	}
+	playUntil(t, g, PhaseMain)
+	for g.phases.current == PhaseMain {
+		g.playTick(Orders{dir: DirUp, walking: g.player.tile().Y > 9})
+	}
+	if got := inFight(g); !slices.Equal(got, []int{1, 2, 3, 4}) {
+		t.Fatalf("positions %v take part, want all four", got)
+	}
+	tiles := map[image.Point]bool{}
+	for _, u := range g.units {
+		tiles[u.to] = true
+		if u.from != u.to {
+			t.Error("a unit stopped between tiles")
+		}
+	}
+	if len(tiles) < 2 {
+		t.Errorf("the units all stand on %v, want them spread out", tiles)
+	}
+
+	// They line up again when the adventurer leaves.
+	for range 2 {
+		playUntil(t, g, PhaseMain)
+		for g.phases.current == PhaseMain {
+			g.playTick(Orders{dir: DirDown, walking: true})
+		}
+	}
+	if g.battle == nil || len(g.battle.waiting) != 0 {
+		t.Error("the army stayed with the enemy")
+	}
+}
+
+func TestTurn_SpreadsOutOnlyInReach(t *testing.T) {
+	g := spreadGame(t, 3)
+	// With speed 1 they have 2 tiles, too few for the last one in line.
+	playUntil(t, g, PhaseMain)
+	for g.phases.current == PhaseMain {
+		g.playTick(Orders{dir: DirUp, walking: g.player.tile().Y > 9})
+	}
+	if got := inFight(g); !slices.Equal(got, []int{1, 2}) && !slices.Equal(got, []int{1, 2, 3}) {
+		t.Errorf("positions %v take part, want the last unit to sit out", got)
+	}
+	for range 3 {
+		playUntil(t, g, PhaseMain)
+		playUntil(t, g, PhaseCombat)
+	}
+	if got := inFight(g); !slices.Equal(got, []int{1, 2, 3, 4}) {
+		t.Errorf("positions %v take part after more turns, want all four", got)
+	}
+}
+
+func TestTurn_NoTimeToSpreadOut(t *testing.T) {
+	g := spreadGame(t, 3)
+	for _, u := range g.units {
+		u.Speed = 2
+	}
+	playUntil(t, g, PhaseMain)
+	for g.phases.current == PhaseMain {
+		// The adventurer gets there just before the phase ends.
+		g.playTick(Orders{dir: DirUp, walking: g.phases.ticksLeft() <= 12 && g.player.tile().Y > 9})
+	}
+	if got := inFight(g); !slices.Equal(got, []int{1}) {
+		t.Errorf("positions %v take part, want only the adventurer", got)
+	}
+}
+
+func TestTurn_SpreadsOutWithinTileCapacity(t *testing.T) {
+	g := spreadGame(t, 9)
+	for _, u := range g.units {
+		u.Speed = 2
+	}
+	for range 4 {
+		playUntil(t, g, PhaseMain)
+		for g.phases.current == PhaseMain {
+			g.playTick(Orders{dir: DirUp, walking: g.player.tile().Y > 9})
+			checkCapacity(t, g.crowd)
+		}
+	}
+	if got := inFight(g); len(got) != 10 {
+		t.Errorf("positions %v take part, want all ten", got)
+	}
+}
+
+func TestTurn_MarchingArmySpreadsOutAtTheEnd(t *testing.T) {
+	g := spreadGame(t, 9)
+	for _, u := range g.units {
+		u.Speed = 2
+	}
+	g.player.Command(CommandMarch)
+	g.player.x, g.player.y = unitPosition(image.Pt(0, 0))
+	g.route.SetEnds([]image.Point{{X: 7, Y: 9}})
+	for range 5 {
+		playUntil(t, g, PhaseMain)
+		playUntil(t, g, PhaseCombat)
+	}
+	if got := inFight(g); len(got) != 9 {
+		t.Errorf("positions %v take part, want all nine units", got)
 	}
 }
