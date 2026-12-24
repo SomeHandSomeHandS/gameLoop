@@ -37,6 +37,16 @@ go run ./cmd
 The starting screen already shows the map, so the first press has no visible
 effect, but the adventurer only walks after it.
 
+## Phases
+
+While you play, the game loops through six phases: start, standby, main, combat,
+second and end, then start again. The top left shows the current one. The loop
+begins with the first press and carries on when the map changes.
+
+Each phase lasts 5 ticks. There are 60 ticks a second, so a phase takes about 0.08
+seconds and the whole loop half a second. The lengths are set one by one in
+`game/phase.go`. The phases don't change what anyone can do yet.
+
 ## Maps
 
 The maps are `levels/cool.json`, `levels/sweet.json` and `levels/house.json`,
