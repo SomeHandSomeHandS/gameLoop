@@ -12,7 +12,16 @@ import (
 
 const testSpeed = 1
 
-var testEntity = Entity{Name: "test", Stats: Stats{Health: 1, Speed: testSpeed, AttackSpeed: AttackVerySlow, Size: SizeMedium}}
+var testEntity = Entity{Name: "test", Stats: Stats{Health: 1, Speed: testSpeed, AttackSpeed: attackOnce, Size: SizeMedium}}
+
+// attackOnce is a speed only for tests, which keeps the sums simple.
+const attackOnce AttackSpeed = 100
+
+func init() {
+	info := attackSpeeds[attackOnce]
+	info.name, info.attacks = "once", 1
+	attackSpeeds[attackOnce] = info
+}
 
 const validStats = `"health": 7, "armor": 1, "defense": 2, "speed": 1.25, "strength": 3, "attack": 4, "attackSpeed": "fast", "size": "very large"`
 
@@ -114,7 +123,7 @@ func TestLoadEntities_Invalid(t *testing.T) {
 		"no name":              {hero, unit("", ""), entityJSON("", "a.png", validStats)},
 		"unknown size":         {hero, unit("very large", "huge")},
 		"no size":              {hero, unit(`, "size": "very large"`, "")},
-		"unknown attack speed": {hero, unit(`"fast"`, `"faster"`)},
+		"unknown attack speed": {hero, unit(`"fast"`, `"very fast"`)},
 		"no attack speed":      {hero, unit(`"attackSpeed": "fast", `, "")},
 		"misspelled stat":      {hero, unit("armor", "armour")},
 		"no health":            {hero, unit(`"health": 7`, `"health": 0`)},

@@ -94,29 +94,21 @@ type AttackSpeed int
 
 // The zero AttackSpeed is not valid, so that a missing one is noticed.
 const (
-	AttackVerySlow AttackSpeed = iota + 1
-	AttackSlow
+	AttackSlow AttackSpeed = iota + 1
 	AttackNormal
 	AttackFast
-	AttackVeryFast
 )
 
 // attackSpeeds gives each AttackSpeed its name in the entities file, and how many attacks
-// it allows in one combat phase, at most maxAttacks.
+// it allows in one combat phase. Those have to divide combatSteps evenly.
 var attackSpeeds = map[AttackSpeed]struct {
 	name    string
 	attacks int
 }{
-	AttackVerySlow: {"very slow", 1},
-	AttackSlow:     {"slow", 2},
-	AttackNormal:   {"normal", 3},
-	AttackFast:     {"fast", 4},
-	AttackVeryFast: {"very fast", maxAttacks},
+	AttackSlow:   {"slow", 2},
+	AttackNormal: {"normal", 4},
+	AttackFast:   {"fast", 6},
 }
-
-// maxAttacks is how many attacks the fastest entities have in one combat phase, which has
-// to be long enough to show them all.
-const maxAttacks = 5
 
 func (s AttackSpeed) String() string {
 	if speed, ok := attackSpeeds[s]; ok {
@@ -139,6 +131,12 @@ func (s *AttackSpeed) UnmarshalText(text []byte) error {
 // attacks is how many attacks this speed allows in one combat phase.
 func (s AttackSpeed) attacks() int {
 	return attackSpeeds[s].attacks
+}
+
+// attacksIn reports whether someone with this speed attacks in a step of combat. The
+// attacks are spread evenly, starting with the first step.
+func (s AttackSpeed) attacksIn(step int) bool {
+	return step%(combatSteps/s.attacks()) == 0
 }
 
 // Stats are what an entity is capable of.
@@ -266,7 +264,7 @@ func (e *Entity) Animate() {
 func (e *Entity) Draw(screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
 	facing := e.facing
-	if len(e.scene.beats) > 0 {
+	if e.scene.playing {
 		facing = e.scene.facing
 	}
 	if facing == DirLeft {

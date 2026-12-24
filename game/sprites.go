@@ -22,7 +22,7 @@ var (
 	idleAnimation = animation{row: 0, frames: 13, ticksPerFrame: 8}
 	runAnimation  = animation{row: 1, frames: 8, ticksPerFrame: 6}
 
-	// These play in the combat phase, which has to fit maxAttacks of them; see beat.
+	// These play in the combat phase, which has to fit them; see stepTicks.
 	attackAnimations = [...]animation{
 		{row: 2, frames: 10, ticksPerFrame: 2},
 		{row: 3, frames: 10, ticksPerFrame: 2},

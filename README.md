@@ -49,7 +49,7 @@ starts over at turn 1 when the map changes.
 | Start | 5 | Nothing yet |
 | Standby | 180 | Recruit units and command the army |
 | Main | 120 | The adventurer and all units move. At the very end, the game finds the fights for combat |
-| Combat | 210 | The fights happen, and the battle stats show |
+| Combat | 240 | The fights happen, and the battle stats show |
 | Second | 5 | Nothing yet |
 | End | 5 | Nothing yet |
 
@@ -104,21 +104,21 @@ When a fight starts, everyone who takes part locks onto the opponent with the sa
 that one isn't in the fight or has fallen, or their army is bigger, they take the closest
 position, and the lower one of two that are equally close. So with all of 5 against 3, positions
 3, 4 and 5 all attack position 3, and nobody attacks 4 and 5. The rules are in `game/ranks.go`.
-Nobody changes opponent during the fight, so once theirs falls, their attacks that are left
-are lost.
+They keep that opponent until it falls. Then their attacks that are left go to the closest
+position still standing in the fight, by the same rule.
 
-Attack speed sets how many attacks someone has in one combat phase:
+Combat has 24 steps, and attack speed sets in which of them someone attacks:
 
-| `attackSpeed` | Attacks |
-| --- | --- |
-| `very fast` | 5 |
-| `fast` | 4 |
-| `normal` | 3 |
-| `slow` | 2 |
-| `very slow` | 1 |
+| `attackSpeed` | Attacks | Every |
+| --- | --- | --- |
+| `slow` | 2 | 12 steps |
+| `normal` | 4 | 6 steps |
+| `fast` | 6 | 4 steps |
 
-Everyone's first attacks land at the same time, then the second ones, and so on. Whoever
-falls still gets in the attack of that moment, but none after it. Someone next to two enemy
+Everyone attacks in the first step. Attacks in the same step land at the same time, so whoever
+falls still gets in the attack of that step, but none after it. A step takes 8 ticks, and after the
+last one there are 48 more for those who fall at the end. These are `combatSteps` and
+`stepTicks` in `game/phase.go`. Someone next to two enemy
 armies is in two fights, and their attacks take turns between those.
 
 Each attack rolls anew for both sides:
@@ -139,10 +139,9 @@ units without health are gone at the end of the phase. If the adventurer falls, 
 starts it over with full health. Nothing else heals anyone.
 
 The fights are decided at the start of the phase, and the rest of it shows them. Everyone
-who fought turns to their opponent and attacks, all at the same time. Then those who
+who fought turns to their opponent and attacks, each in their own steps. Those who
 were hurt flinch and their health bars drop, while those who blocked, or whose armor stopped the
-hit, stand still. This goes on
-until everyone is out of attacks. Those who fall stay down until the end of the phase. This is in
+hit, stand still. Those who fall stay down until the end of the phase. This is in
 `game/scene.go`, and doesn't change who hits whom.
 
 The battle stats show during that time, if there was an enemy on the map. The first line has the turn and how many fights there
@@ -302,7 +301,7 @@ the names are set in `game/entity.go`.
 | `spriteSheet` | Its sprite sheet, relative to `entities.json` |
 | `health` | More than 0 |
 | `armor`, `defense`, `strength`, `attack` | 0 or more |
-| `attackSpeed` | `very slow`, `slow`, `normal`, `fast` or `very fast`; see [Combat](#combat) |
+| `attackSpeed` | `slow`, `normal` or `fast`; see [Combat](#combat) |
 | `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second. An army needs more than its adventurer to get in front of it |
 | `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.5 or 2 times the art's size |
 | `weight` | Optional, more than 0. Without it, the entity gets the base weight for its size |
