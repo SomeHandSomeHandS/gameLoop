@@ -94,7 +94,7 @@ others, but holds two tiles side by side. Units heading for an end point that an
 holds go to the path tiles next to that enemy instead, and fight from there.
 
 While he stands, a new wave of units sets off every few turns: one from each start
-point that has room. Once he is defeated the waves stop, and the units go on to the
+point that has room, up to the [friendly cap](#friendly-cap). Once he is defeated the waves stop, and the units go on to the
 door. His stats are in `entities.json`, and the map file sets his place and the waves.
 
 ## Maps
@@ -177,6 +177,22 @@ Entities on the same tile are drawn in a formation: two side by side, three in a
 triangle, and more in two rows, with the biggest at the back. This changes only how
 they look, and there is no collision detection. The formations are in
 `game/formation.go`.
+
+### Friendly cap
+
+The adventurer and all units on the map, recruited or not, can count to at most 20
+together. How much each one counts depends on its size:
+
+| Size | Count |
+| --- | --- |
+| `very small`, `small` | 1 |
+| `medium`, `large` | 2 |
+| `very large` | 5 |
+
+A new unit that would go over the cap doesn't set off; its start point tries again with
+the next wave. Enemies and the boss don't count. The cap is `friendlyCap` in
+`game/crowd.go`, and the counts are set in `game/entity.go`, separately from the space
+and weight of each size.
 
 ## Adventurers and armies
 

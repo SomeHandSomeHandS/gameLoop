@@ -36,20 +36,21 @@ const (
 )
 
 // sizes gives each Size its name in the entities file, how much its art is
-// scaled when drawn, how much of a tile's capacity it takes up, and how much it
-// weighs unless the file says otherwise. Keep space to multiples of 0.25, which add
-// up without rounding errors.
+// scaled when drawn, how much of a tile's capacity it takes up, how much it weighs
+// unless the file says otherwise, and how much it counts toward friendlyCap. Keep
+// space to multiples of 0.25, which add up without rounding errors.
 var sizes = map[Size]struct {
 	name   string
 	scale  float64
 	space  float64
 	weight float64
+	count  int
 }{
-	SizeVerySmall: {"very small", 0.5, 0.5, 0.5},
-	SizeSmall:     {"small", 0.75, 0.75, 0.75},
-	SizeMedium:    {"medium", 1, 1, 1},
-	SizeLarge:     {"large", 1.5, 1.5, 1.5},
-	SizeVeryLarge: {"very large", 2, 2.75, 2.75},
+	SizeVerySmall: {"very small", 0.5, 0.5, 0.5, 1},
+	SizeSmall:     {"small", 0.75, 0.75, 0.75, 1},
+	SizeMedium:    {"medium", 1, 1, 1, 2},
+	SizeLarge:     {"large", 1.5, 1.5, 1.5, 2},
+	SizeVeryLarge: {"very large", 2, 2.75, 2.75, 5},
 }
 
 func (s Size) String() string {
@@ -76,6 +77,11 @@ func (s Size) scale() float64 {
 
 func (s Size) space() float64 {
 	return sizes[s].space
+}
+
+// count is how much an entity of this size counts toward friendlyCap.
+func (s Size) count() int {
+	return sizes[s].count
 }
 
 // baseWeight is what an entity of this size weighs unless it has its own weight.
