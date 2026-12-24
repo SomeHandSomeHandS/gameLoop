@@ -57,6 +57,8 @@ func TestBoss_HitFromAroundBothTiles(t *testing.T) {
 
 func TestBoss_WavesFightUntilHeIsDefeated(t *testing.T) {
 	g := newBossGame(t)
+	// He has to last long enough for the queue to fill up.
+	g.boss.Health = 500
 	first, waveTurns := len(g.units), g.levels.current.WaveTurns
 
 	most := 0
