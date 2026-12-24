@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"log"
+	"math"
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -142,18 +143,36 @@ func (g *Game) startLevel() {
 func (g *Game) aimRoute() {
 	var ends []image.Point
 	for _, end := range g.levels.current.Ends {
-		i := slices.IndexFunc(g.enemies, func(e *Enemy) bool { return e.holds(end) })
-		if i < 0 {
-			ends = append(ends, end)
-			continue
-		}
-		for j := range tilesPerLayer {
-			if p := tileAt(j); g.enemies[i].touches(p) && g.levels.current.board.SpritePath(p) {
-				ends = append(ends, p)
-			}
-		}
+		ends = append(ends, g.openTilesAt(end)...)
 	}
 	g.route.SetEnds(ends)
+}
+
+// openTilesAt returns p if no enemy holds it, or else the sprite path tiles next to that
+// enemy. If other enemies hold all of those, it returns the ones next to them, and so on.
+func (g *Game) openTilesAt(p image.Point) []image.Point {
+	checked := map[image.Point]bool{p: true}
+	for held := []image.Point{p}; len(held) > 0; {
+		var open, next []image.Point
+		for _, q := range held {
+			i := slices.IndexFunc(g.enemies, func(e *Enemy) bool { return e.holds(q) })
+			if i < 0 {
+				open = append(open, q)
+				continue
+			}
+			for j := range tilesPerLayer {
+				if r := tileAt(j); !checked[r] && g.enemies[i].touches(r) && g.levels.current.board.SpritePath(r) {
+					checked[r] = true
+					next = append(next, r)
+				}
+			}
+		}
+		if len(open) > 0 {
+			return open
+		}
+		held = next
+	}
+	return nil
 }
 
 // addUnit puts one more unit on the map.
@@ -313,10 +332,9 @@ func (g *Game) move(o Orders) {
 		}
 	}
 	for _, u := range g.units {
-		if float64(g.phases.ticksLeft())*u.pace() < tileSize {
-			// It wouldn't reach another tile before the phase ends.
-			u.tilesLeft = 0
-		}
+		// It can't start on more tiles than there is time for.
+		inTime := math.Floor(float64(g.phases.ticksLeft()) * u.pace() / tileSize)
+		u.tilesLeft = min(u.tilesLeft, inTime)
 	}
 
 	g.player.Walk(o.dir, o.walking)
