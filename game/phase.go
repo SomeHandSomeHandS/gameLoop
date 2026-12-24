@@ -26,8 +26,8 @@ var phases = [...]struct {
 	// Walking a tile takes 16 ticks divided by the speed, so a much shorter main
 	// phase leaves no time to use up everyone's tiles.
 	PhaseMain: {"Main", 120},
-	// The hits land at once, and the rest is time to read the battle stats.
-	PhaseCombat: {"Combat", 120},
+	// This is just enough to show maxAttacks attacks and a fall at the end.
+	PhaseCombat: {"Combat", 210},
 	PhaseSecond: {"Second", 5},
 	PhaseEnd:    {"End", 5},
 }

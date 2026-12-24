@@ -18,26 +18,21 @@ func testEnemies(health int, tiles ...image.Point) []*Enemy {
 	return NewEnemies(e, tiles)
 }
 
-// fightNow plays a whole battle, and returns the enemies that are left with its stats.
+// highRoll gives everyone their best roll. An attack hits if attack is at least as high as
+// the target's defense, and takes the strength minus the armor.
+func highRoll(_, high int) int { return high }
+
+// fightNow plays a whole battle with the best rolls, and returns the enemies that are left with its stats.
 func fightNow(a *Adventurer, units []*Unit, enemies []*Enemy) ([]*Enemy, *battle) {
-	b := newBattle(1, a, units, enemies)
+	b := newBattle(1, highRoll, a, units, enemies)
 	b.run()
 	return standing(enemies), b
-}
-
-func TestDamage(t *testing.T) {
-	attacker := Stats{Strength: 5, Attack: 4}
-	for _, tt := range []struct{ armor, defense, want int }{{0, 0, 9}, {2, 3, 4}, {5, 4, 1}, {50, 50, 1}} {
-		if got := damage(attacker, Stats{Armor: tt.armor, Defense: tt.defense}); got != tt.want {
-			t.Errorf("armor %d, defense %d: got %d, want %d", tt.armor, tt.defense, got, tt.want)
-		}
-	}
 }
 
 func TestFight_OnlyAdjacentTiles(t *testing.T) {
 	middle := image.Pt(5, 5)
 	a := adventurerOn(middle)
-	a.Entity.Stats = fighter(2, 1).Stats
+	a.Entity.Stats = fighter(3, 0).Stats
 	a.Health = 100
 	for x := 3; x <= 7; x++ {
 		for y := 3; y <= 7; y++ {
@@ -69,11 +64,12 @@ func TestFight_EveryUnit(t *testing.T) {
 	}
 }
 
-func TestTurn_FightsOncePerCombatPhase(t *testing.T) {
+func TestTurn_FightsInEveryCombatPhase(t *testing.T) {
 	g := newTestGame(t)
 	e := g.enemies[0]
 	g.player.x, g.player.y = unitPosition(e.on.Add(image.Pt(1, 0)))
-	hit := damage(g.player.Stats, e.Stats)
+	hit := g.player.AttackSpeed.attacks() * (g.player.Strength - e.Armor)
+	e.Health = 3 * hit
 	members := len(g.crowd.members)
 
 	playUntil(t, g, PhaseCombat)
@@ -82,7 +78,7 @@ func TestTurn_FightsOncePerCombatPhase(t *testing.T) {
 	}
 	playUntil(t, g, PhaseSecond)
 	if e.hurt != hit {
-		t.Fatalf("enemy lost %d, want one hit of %d", e.hurt, hit)
+		t.Fatalf("enemy lost %d, want %d", e.hurt, hit)
 	}
 
 	if !g.crowd.enemyOn(e.on) {

@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"math/rand/v2"
 	"slices"
 )
 
@@ -73,10 +74,32 @@ func (e *Enemy) touches(p image.Point) bool {
 	return !e.holds(p) && (adjacent(p, e.on) || adjacent(p, e.beside))
 }
 
-// damage returns how much health a hit by attacker takes from target. A hit
-// always takes at least 1, so that every fight ends.
-func damage(attacker, target Stats) int {
-	return max(1, attacker.Strength+attacker.Attack-target.Armor-target.Defense)
+// baseAttack and baseDefense are what every attack and every defense count for before the
+// rolls are added.
+const (
+	baseAttack  = 3
+	baseDefense = 2
+)
+
+// roller returns a roll from low up to and including high. Fights that run at the same
+// time share it.
+type roller func(low, high int) int
+
+// randomRoll is the roller for play, in which every result is equally likely.
+func randomRoll(low, high int) int {
+	return low + rand.IntN(high-low+1)
+}
+
+// hits rolls for one attack, and reports whether it gets through the target's defense.
+// If both come to the same, it is blocked.
+func (roll roller) hits(attacker, target Stats) bool {
+	return baseAttack+roll(0, attacker.Attack) > baseDefense+roll(0, target.Defense)
+}
+
+// damage rolls for how much health a hit takes from target. It is 0 if the armor stops
+// it. Strength always counts for at least 1.
+func (roll roller) damage(attacker, target Stats) int {
+	return max(0, roll(1, max(1, attacker.Strength))-roll(0, target.Armor))
 }
 
 // standing returns the enemies that have health left.

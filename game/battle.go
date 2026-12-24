@@ -27,11 +27,15 @@ type battle struct {
 	friends []ranked
 	loners  []*Unit
 	foes    []*Enemy
+
+	roll roller
+	// attacks is how often everyone has attacked so far, in all their fights.
+	attacks map[*Entity]int
 }
 
 // newBattle finds all the valid fights, without starting them. Units that nobody has
 // recruited, and enemies, are in an army with those they stand together with.
-func newBattle(turn int, a *Adventurer, units []*Unit, enemies []*Enemy) *battle {
+func newBattle(turn int, roll roller, a *Adventurer, units []*Unit, enemies []*Enemy) *battle {
 	b := &battle{
 		turn:        turn,
 		army:        side{name: a.Name + "'s army"},
@@ -39,6 +43,8 @@ func newBattle(turn int, a *Adventurer, units []*Unit, enemies []*Enemy) *battle
 		enemies:     side{name: "Enemies"},
 		friends:     a.ranks(),
 		foes:        enemies,
+		roll:        roll,
+		attacks:     map[*Entity]int{},
 	}
 	for _, u := range units {
 		if u.leader == nil {
@@ -87,18 +93,18 @@ func (b *battle) foeSide(e *Enemy) *side {
 // when the whole round is finished. Then it adds up the health of each side. All of
 // that happens at once, and the scenes show it afterwards.
 func (b *battle) run() {
-	var hits []hit
+	var strikes []strike
 	for {
 		var round []*fight
 		round, b.waiting = nextRound(b.waiting)
 		if len(round) == 0 {
 			break
 		}
-		hits = append(hits, runRound(round)...)
+		strikes = append(strikes, b.runRound(round)...)
 		b.fought = append(b.fought, round...)
 		b.rounds++
 	}
-	setScenes(b.turn, hits)
+	setScenes(b.turn, strikes)
 
 	for _, m := range b.friends {
 		b.army.add(m.entity())
@@ -130,8 +136,10 @@ func (b *battle) title() string {
 
 // side adds up a group of entities in a battle.
 type side struct {
-	name  string
-	count int
+	name    string
+	members int
+	// strikes is how often the group attacked, and hits is how many of those got through.
+	strikes, hits int
 	// damage is how much health the group took from its targets.
 	damage int
 	// health is what the group has left after the battle, out of fullHealth.
@@ -140,26 +148,35 @@ type side struct {
 
 // add counts an entity in, with the health it has now.
 func (s *side) add(e *Entity) {
-	s.count++
+	s.members++
 	s.health += e.healthLeft()
 	s.fullHealth += e.Health
 }
 
+// count adds an attack by someone in the group.
+func (s *side) count(a strike) {
+	s.strikes++
+	if a.hit {
+		s.hits++
+	}
+	s.damage += a.damage
+}
+
 func (s side) String() string {
-	return battleLine(s.name, fmt.Sprint(s.damage), fmt.Sprintf("%d/%d", s.health, s.fullHealth))
+	return battleLine(s.name, fmt.Sprintf("%d/%d", s.hits, s.strikes), fmt.Sprint(s.damage), fmt.Sprintf("%d/%d", s.health, s.fullHealth))
 }
 
 // battleLine sets out one line of the battle stats in columns. A long name is cut off.
-func battleLine(name, damage, health string) string {
-	return fmt.Sprintf("%-14.14s %6s %11s", name, damage, health)
+func battleLine(name, hits, damage, health string) string {
+	return fmt.Sprintf("%-12.12s %5s %6s %11s", name, hits, damage, health)
 }
 
 // lines returns the battle stats to show, without the sides that nobody was on.
 func (b *battle) lines() []string {
-	header := battleLine("Battle", "Damage", "HP left")
+	header := battleLine("Battle", "Hits", "Damage", "HP left")
 	lines := []string{fmt.Sprintf("%-*s", len(header), b.title()), header}
 	for _, s := range []side{b.army, b.unrecruited, b.boss, b.enemies} {
-		if s.count > 0 {
+		if s.members > 0 {
 			lines = append(lines, s.String())
 		}
 	}

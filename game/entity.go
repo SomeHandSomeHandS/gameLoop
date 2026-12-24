@@ -89,6 +89,58 @@ func (s Size) baseWeight() float64 {
 	return sizes[s].weight
 }
 
+// AttackSpeed is how often an entity attacks in one combat phase.
+type AttackSpeed int
+
+// The zero AttackSpeed is not valid, so that a missing one is noticed.
+const (
+	AttackVerySlow AttackSpeed = iota + 1
+	AttackSlow
+	AttackNormal
+	AttackFast
+	AttackVeryFast
+)
+
+// attackSpeeds gives each AttackSpeed its name in the entities file, and how many attacks
+// it allows in one combat phase, at most maxAttacks.
+var attackSpeeds = map[AttackSpeed]struct {
+	name    string
+	attacks int
+}{
+	AttackVerySlow: {"very slow", 1},
+	AttackSlow:     {"slow", 2},
+	AttackNormal:   {"normal", 3},
+	AttackFast:     {"fast", 4},
+	AttackVeryFast: {"very fast", maxAttacks},
+}
+
+// maxAttacks is how many attacks the fastest entities have in one combat phase, which has
+// to be long enough to show them all.
+const maxAttacks = 5
+
+func (s AttackSpeed) String() string {
+	if speed, ok := attackSpeeds[s]; ok {
+		return speed.name
+	}
+	return fmt.Sprintf("AttackSpeed(%d)", int(s))
+}
+
+// UnmarshalText reads an attack speed by name.
+func (s *AttackSpeed) UnmarshalText(text []byte) error {
+	for speed, info := range attackSpeeds {
+		if info.name == string(text) {
+			*s = speed
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown attack speed %q", text)
+}
+
+// attacks is how many attacks this speed allows in one combat phase.
+func (s AttackSpeed) attacks() int {
+	return attackSpeeds[s].attacks
+}
+
 // Stats are what an entity is capable of.
 type Stats struct {
 	Health  int `json:"health"`
@@ -98,7 +150,9 @@ type Stats struct {
 	Speed    float64 `json:"speed"`
 	Strength int     `json:"strength"`
 	Attack   int     `json:"attack"`
-	Size     Size    `json:"size"`
+	// AttackSpeed is how often the entity attacks in one combat phase.
+	AttackSpeed AttackSpeed `json:"attackSpeed"`
+	Size        Size        `json:"size"`
 	// Weight is the size's base weight unless the entities file gives another.
 	Weight float64 `json:"weight"`
 }
@@ -212,7 +266,7 @@ func (e *Entity) Animate() {
 func (e *Entity) Draw(screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
 	facing := e.facing
-	if len(e.scene.anims) > 0 {
+	if len(e.scene.beats) > 0 {
 		facing = e.scene.facing
 	}
 	if facing == DirLeft {
@@ -319,6 +373,8 @@ func (e *Entity) check() error {
 		return fmt.Errorf("has speed %v, want more than 0", e.Speed)
 	case e.Armor < 0 || e.Defense < 0 || e.Strength < 0 || e.Attack < 0:
 		return fmt.Errorf("has a negative stat")
+	case e.AttackSpeed == 0:
+		return fmt.Errorf("has no attack speed")
 	case e.Size == 0:
 		return fmt.Errorf("has no size")
 	case e.Weight <= 0:

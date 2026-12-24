@@ -27,10 +27,10 @@ func TestFight_BattleStats(t *testing.T) {
 	// The boss hits the member back for 1. The far unit is in the army's health, but too
 	// far away to take part.
 	for _, tt := range []struct{ got, want side }{
-		{b.army, side{name: "Hero's army", count: 3, damage: 15, health: 179, fullHealth: 200}},
-		{b.unrecruited, side{name: "Unrecruited", count: 1, health: 50, fullHealth: 50}},
-		{b.boss, side{name: "Red Knight", count: 1, damage: 1, health: 35, fullHealth: 50}},
-		{b.enemies, side{name: "Enemies", count: 1, health: 30, fullHealth: 30}},
+		{b.army, side{name: "Hero's army", members: 3, strikes: 2, hits: 2, damage: 15, health: 179, fullHealth: 200}},
+		{b.unrecruited, side{name: "Unrecruited", members: 1, health: 50, fullHealth: 50}},
+		{b.boss, side{name: "Red Knight", members: 1, strikes: 1, hits: 1, damage: 1, health: 35, fullHealth: 50}},
+		{b.enemies, side{name: "Enemies", members: 1, health: 30, fullHealth: 30}},
 	} {
 		if tt.got != tt.want {
 			t.Errorf("got %+v, want %+v", tt.got, tt.want)
@@ -50,8 +50,8 @@ func TestFight_DamageStopsAtHealthLeft(t *testing.T) {
 
 func TestBattle_LinesFitAndSkipEmptySides(t *testing.T) {
 	b := battle{
-		army: side{name: "A very long name's army", count: 1, damage: 10000, health: 10000, fullHealth: 10000},
-		boss: side{name: "Red Knight", count: 1, health: 14, fullHealth: 50},
+		army: side{name: "A very long name's army", members: 1, damage: 10000, health: 10000, fullHealth: 10000},
+		boss: side{name: "Red Knight", members: 1, health: 14, fullHealth: 50},
 	}
 	lines := b.lines()
 	if len(lines) != 4 || !strings.Contains(lines[3], "Red Knight") || !strings.Contains(lines[3], "14/50") {

@@ -109,7 +109,7 @@ func TestBoss_WavesFightUntilHeIsDefeated(t *testing.T) {
 	}
 	// Both path tiles in front of him fill up, with no jam in the queue. The others don't
 	// reach him.
-	if want := 6 * damage(g.units[0].Stats, g.boss.Stats); most != want {
+	if want := 6 * g.units[0].AttackSpeed.attacks() * (g.units[0].Strength - g.boss.Armor); most != want {
 		t.Errorf("he lost at most %d in a turn, want %d from six units", most, want)
 	}
 
