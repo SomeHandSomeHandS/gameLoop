@@ -56,6 +56,7 @@ All maps share it, and every tile number used in a map has to be in it.
 | `spritePath` | Units keep to these tiles, like the dirt path, except when following an adventurer |
 | `canBecomeSpritePath` | It can be turned into a sprite path, like grass |
 | `traversable` | It can be crossed, unlike a house. A sprite path has to be traversable |
+| `capacity` | How much space it has for entities, more than 0. Optional, 3 if left out |
 
 Where layers overlap, the top one decides, so a house on grass counts as house.
 Tile number 0 means nothing is there. In code, `Tile` on a level's board returns
@@ -77,6 +78,36 @@ level is running, call `SetBlocked` or `SetEnds` on the game's `Route`; units
 already walking follow the new route from the next tile. A unit with no way
 through waits until one opens.
 
+### Full tiles
+
+The entities on a tile can't take up more space together than its `capacity`. How
+much each one takes up depends on its size:
+
+| Size | Space |
+| --- | --- |
+| `very small` | 0.5 |
+| `small` | 0.75 |
+| `medium` | 1 |
+| `large` | 1.5 |
+| `very large` | 2.75 |
+
+So a tile with the default capacity of 3 holds three medium entities, two large ones,
+or a single very large one. The sizes are set in `game/entity.go`.
+
+- A unit walking between two tiles takes up space on both until it arrives.
+- A unit goes around tiles filled by entities that are standing still, and to
+  another end point if the nearest one is full. If there is no other way, it goes as
+  close as it can and waits for room.
+- The adventurer stops in front of a full tile. If its own army is following and in
+  the way, the army moves on to let it through.
+- Entities that are already too many for a tile when a map starts stay there, but
+  nobody else can join them.
+
+Entities on the same tile are drawn in a formation: two side by side, three in a
+triangle, and more in two rows, with the biggest at the back. This changes only how
+they look, and there is no collision detection. The formations are in
+`game/formation.go`.
+
 ## Adventurers and armies
 
 Adventurers and army units are both entities, so they have the same properties. A
@@ -89,7 +120,7 @@ and an empty army.
 
 Units keep to the sprite path, except when following: then they cross any
 `traversable` tile, such as grass, but not a house. If the place behind or in front
-of the adventurer can't be walked on, a unit goes to the nearest free tile. Told to
+of the adventurer can't be walked on or is full, a unit goes to the nearest free tile. Told to
 march, units on the grass return to the path first.
 
 `entities.json` lists the kinds of entity, under `adventurers` and `armyUnits`. You
@@ -105,6 +136,7 @@ the two names are set in `game/entity.go`.
 | `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second. Units need more than their adventurer to get in front of it |
 | `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.5 or 2 times the art's size |
 
+`size` also sets how much of a tile the entity takes up; see [Full tiles](#full-tiles).
 Only `speed` and `size` change the game so far. The others are loaded, but there
 is no combat to use them yet.
 

@@ -27,6 +27,9 @@ type Game struct {
 	// units are all the army units on the map, recruited or not.
 	units []*Unit
 
+	// crowd is the player and the units together.
+	crowd *Crowd
+
 	entities *Entities
 
 	mode          Mode
@@ -102,6 +105,7 @@ func (g *Game) startLevel() {
 	g.ground = NewGround(g.levels.current)
 	g.units = NewUnits(g.entities.units[startUnit], g.levels.current.Starts)
 	g.player.army = Army{}
+	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
 }
 
 // toggleBlocked blocks or opens a sprite path tile during play. Other tiles
@@ -157,6 +161,7 @@ func (g *Game) Update() error {
 				u.Update(g.route)
 			}
 		}
+		g.crowd.arrange()
 
 	case ModeGameOver:
 		return ebiten.Termination
@@ -168,13 +173,12 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.levels.current.board.Draw(screen)
 	g.drawBlockedTiles(screen)
 
-	for _, u := range g.units {
-		if u.leader != nil {
+	for _, m := range g.crowd.drawOrder() {
+		if u, ok := m.(*Unit); ok && u.leader != nil {
 			drawArmyMark(screen, u)
 		}
-		u.Draw(screen)
+		m.entity().Draw(screen)
 	}
-	g.player.Draw(screen)
 
 	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\n%v", ebiten.ActualTPS(), &g.player.army))
 }
@@ -182,7 +186,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 // drawArmyMark underlines a unit that has been recruited.
 func drawArmyMark(screen *ebiten.Image, u *Unit) {
 	const width, height = 14, 3
-	x, y := u.feet()
+	x, y := u.drawnFeet()
 	vector.FillRect(screen, float32(x)-width/2, float32(y)-1, width, height, color.RGBA{R: 40, G: 90, B: 220, A: 255}, false)
 }
 

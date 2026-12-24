@@ -90,6 +90,16 @@ func (r *Route) To(ends ...image.Point) *Route {
 	return &to
 }
 
+// avoiding returns the way to the same end points around more tiles.
+func (r *Route) avoiding(tiles [tilesPerLayer]bool) *Route {
+	around := *r
+	for i, avoid := range tiles {
+		around.blocked[i] = around.blocked[i] || avoid
+	}
+	around.recalculate()
+	return &around
+}
+
 // Next returns the direction to walk from p. Where several ways are equally
 // short it keeps to heading, so units don't zigzag. It returns false at an end
 // point, or if no end point can be reached.

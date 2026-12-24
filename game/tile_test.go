@@ -18,10 +18,10 @@ func TestBoard_ShippedMapProperties(t *testing.T) {
 		at   image.Point
 		want Tile
 	}{
-		{image.Pt(0, 0), Tile{TileProperties{Name: "grass", CanBecomeSpritePath: true, Traversable: true}, []int{243}}},
-		{image.Pt(8, 7), Tile{TileProperties{Name: "dirt path", SpritePath: true, Traversable: true}, []int{243, 242}}},
-		{image.Pt(5, 1), Tile{TileProperties{Name: "house"}, []int{243, 26}}},
-		{image.Pt(5, 6), Tile{TileProperties{Name: "flowers"}, []int{243, 303}}},
+		{image.Pt(0, 0), Tile{TileProperties{Name: "grass", CanBecomeSpritePath: true, Traversable: true, Capacity: 3}, []int{243}}},
+		{image.Pt(8, 7), Tile{TileProperties{Name: "dirt path", SpritePath: true, Traversable: true, Capacity: 3}, []int{243, 242}}},
+		{image.Pt(5, 1), Tile{TileProperties{Name: "house", Capacity: 3}, []int{243, 26}}},
+		{image.Pt(5, 6), Tile{TileProperties{Name: "flowers", Capacity: 3}, []int{243, 303}}},
 	}
 	// The first two maps have the house in about the same place.
 	for _, level := range []*Level{levels.current, levels.next[0]} {
@@ -49,6 +49,7 @@ func TestLoadTileSet_Invalid(t *testing.T) {
 		"number used twice": `{"tiles": [{"name": "a", "sprites": [1]}, {"name": "b", "sprites": [1]}]}`,
 		"empty number":      `{"tiles": [{"name": "a", "sprites": [0]}]}`,
 		"solid path":        `{"tiles": [{"name": "a", "sprites": [1], "spritePath": true}]}`,
+		"no capacity":       `{"tiles": [{"name": "a", "sprites": [1], "capacity": 0}]}`,
 	}
 	for name, data := range tests {
 		t.Run(name, func(t *testing.T) {

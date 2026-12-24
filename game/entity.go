@@ -32,17 +32,19 @@ const (
 	SizeVeryLarge
 )
 
-// sizes gives each Size its name in the entities file and how much its art is
-// scaled when drawn.
+// sizes gives each Size its name in the entities file, how much its art is
+// scaled when drawn, and how much of a tile's capacity it takes up. Keep space to
+// multiples of 0.25, which add up without rounding errors.
 var sizes = map[Size]struct {
 	name  string
 	scale float64
+	space float64
 }{
-	SizeVerySmall: {"very small", 0.5},
-	SizeSmall:     {"small", 0.75},
-	SizeMedium:    {"medium", 1},
-	SizeLarge:     {"large", 1.5},
-	SizeVeryLarge: {"very large", 2},
+	SizeVerySmall: {"very small", 0.5, 0.5},
+	SizeSmall:     {"small", 0.75, 0.75},
+	SizeMedium:    {"medium", 1, 1},
+	SizeLarge:     {"large", 1.5, 1.5},
+	SizeVeryLarge: {"very large", 2, 2.75},
 }
 
 func (s Size) String() string {
@@ -67,6 +69,10 @@ func (s Size) scale() float64 {
 	return sizes[s].scale
 }
 
+func (s Size) space() float64 {
+	return sizes[s].space
+}
+
 // Stats are what an entity is capable of. Only Speed and Size affect the
 // game so far.
 type Stats struct {
@@ -88,9 +94,17 @@ type Entity struct {
 
 	sprites *Sprites
 
+	// crowd is everyone that the entity shares the map's tiles with. Without one,
+	// there is always room.
+	crowd *Crowd
+
 	// x and y are the top-left corner of the sprite's frame, in screen pixels,
 	// before scaling it to the entity's size.
 	x, y float64
+
+	// shift is how far from x and y it is drawn, to make room for others on the
+	// same tile.
+	shift offset
 
 	// facing mirrors the sprite when it is DirLeft. The sheet only has art facing
 	// right, so every other direction is drawn unmirrored.
@@ -105,6 +119,7 @@ type Entity struct {
 // placedAt returns a copy of the entity at x, y, standing idle.
 func (e Entity) placedAt(x, y float64) Entity {
 	e.x, e.y = x, y
+	e.shift = offset{}
 	e.facing = DirRight
 	e.moving = false
 	e.anim, e.tick = idleAnimation, 0
@@ -116,11 +131,21 @@ func (e *Entity) feet() (x, y float64) {
 	return e.x + bodyWidth/2, e.y + spriteSize
 }
 
+// drawnFeet returns where the entity's feet are drawn, in screen pixels.
+func (e *Entity) drawnFeet() (x, y float64) {
+	x, y = e.feet()
+	return x + e.shift.x, y + e.shift.y
+}
+
 // tile returns the tile that the entity stands on. Feet on the line between two
 // tiles count as the upper one, so the bottom of the screen is still on the map.
 func (e *Entity) tile() image.Point {
 	x, y := e.feet()
 	return image.Pt(int(x)/tileSize, int(y-1)/tileSize)
+}
+
+func (e *Entity) entity() *Entity {
+	return e
 }
 
 // Animate advances the animation by one tick, starting over from the first frame
@@ -138,7 +163,7 @@ func (e *Entity) Animate() {
 	e.tick++
 }
 
-// Draw draws the current animation frame at the entity's position. Bigger and
+// Draw draws the current animation frame at the entity's place. Bigger and
 // smaller entities keep their feet in the same place.
 func (e *Entity) Draw(screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
@@ -149,7 +174,7 @@ func (e *Entity) Draw(screen *ebiten.Image) {
 	scale := e.Size.scale()
 	op.GeoM.Translate(-bodyWidth/2, -spriteSize)
 	op.GeoM.Scale(scale, scale)
-	op.GeoM.Translate(e.x+bodyWidth/2, e.y+spriteSize)
+	op.GeoM.Translate(e.drawnFeet())
 	screen.DrawImage(e.sprites.frame(e.anim.row, e.anim.frameAt(e.tick)), op)
 }
 
