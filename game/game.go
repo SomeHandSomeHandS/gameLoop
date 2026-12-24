@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"log"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -27,7 +28,10 @@ type Game struct {
 	// units are all the army units on the map, recruited or not.
 	units []*Unit
 
+	// enemies are all the enemies left on the map, with the boss.
 	enemies []*Enemy
+	// boss is nil on a map without one.
+	boss *Enemy
 
 	// crowd is the player, the units and the enemies together.
 	crowd *Crowd
@@ -113,7 +117,52 @@ func (g *Game) startLevel() {
 	g.phases = PhaseLoop{}
 	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
 	g.enemies = NewEnemies(g.entities.enemies[levelEnemy], g.levels.current.Enemies)
+	g.boss = nil
+	if tile := g.levels.current.Boss; tile != nil {
+		g.boss = NewBoss(g.entities.enemies[levelBoss], *tile)
+		g.enemies = append(g.enemies, g.boss)
+	}
 	g.crowd.addEnemies(g.enemies)
+	g.aimRoute()
+}
+
+// aimRoute sends units to the level's end points. Where an enemy holds one, they
+// head for the sprite path tiles next to that enemy instead, to fight it.
+func (g *Game) aimRoute() {
+	var ends []image.Point
+	for _, end := range g.levels.current.Ends {
+		i := slices.IndexFunc(g.enemies, func(e *Enemy) bool { return e.holds(end) })
+		if i < 0 {
+			ends = append(ends, end)
+			continue
+		}
+		for j := range tilesPerLayer {
+			if p := tileAt(j); g.enemies[i].touches(p) && g.levels.current.board.SpritePath(p) {
+				ends = append(ends, p)
+			}
+		}
+	}
+	g.route.SetEnds(ends)
+}
+
+// sendWave puts a new unit on every start point that has room for it.
+func (g *Game) sendWave() {
+	for _, u := range NewUnits(g.entities.units[startUnit], g.levels.current.Starts) {
+		u.crowd = g.crowd
+		if u.fits(u.to) {
+			g.crowd.addUnit(u)
+			g.units = append(g.units, u)
+		}
+	}
+}
+
+// waveDue reports whether this is the tick to send a new wave. The first units are
+// on the map from the beginning, and once the boss is defeated no more come.
+func (g *Game) waveDue() bool {
+	turns := g.levels.current.WaveTurns
+	return turns > 0 && g.boss.healthLeft() > 0 &&
+		g.phases.current == PhaseStart && g.phases.starting() &&
+		g.phases.turn > 0 && g.phases.turn%turns == 0
 }
 
 // toggleBlocked blocks or opens a sprite path tile during play. Other tiles
@@ -169,6 +218,9 @@ func (g *Game) Update() error {
 // playTick plays one tick of the current phase. Orders that the phase doesn't
 // allow are ignored.
 func (g *Game) playTick(o Orders) {
+	if g.waveDue() {
+		g.sendWave()
+	}
 	if g.phases.current == PhaseMain {
 		g.move(o)
 	} else {
@@ -187,8 +239,12 @@ func (g *Game) playTick(o Orders) {
 	}
 	// There is one round of hits in each combat phase, however long it is.
 	if g.phases.current == PhaseCombat && g.phases.starting() {
-		g.enemies = fight(g.player, g.enemies)
-		g.crowd.removeDefeated()
+		before := len(g.enemies)
+		g.enemies = fight(g.player, g.units, g.enemies)
+		if len(g.enemies) < before {
+			g.crowd.removeDefeated()
+			g.aimRoute()
+		}
 	}
 	g.crowd.arrange()
 	g.phases.Update()
@@ -250,17 +306,20 @@ var (
 
 // drawHealthBar shows over an entity's head how much of its health is left.
 func drawHealthBar(screen *ebiten.Image, e *Entity) {
-	const width, height = 16, 3
+	// plume is how far a helmet's plume can stick out above the body.
+	const height, plume = 3, 3
+	width := float32(16 * e.Size.scale())
 	x, y := e.drawnFeet()
-	left, top := float32(x)-width/2, float32(y-bodyUp*e.Size.scale())-height-1
-	full := float32(width) * float32(e.healthLeft()) / float32(e.Health)
+	left, top := float32(x)-width/2, float32(y-(bodyUp+plume)*e.Size.scale())-height-1
+	full := width * float32(e.healthLeft()) / float32(e.Health)
 	vector.FillRect(screen, left, top, width, height, color.RGBA{A: 255}, false)
 	vector.FillRect(screen, left, top, full, height, enemyColor, false)
 }
 
 // drawMark underlines an entity, to show whose side it is on.
 func drawMark(screen *ebiten.Image, e *Entity, c color.Color) {
-	const width, height = 14, 3
+	const height = 3
+	width := float32(14 * e.Size.scale())
 	x, y := e.drawnFeet()
 	vector.FillRect(screen, float32(x)-width/2, float32(y)-1, width, height, c, false)
 }

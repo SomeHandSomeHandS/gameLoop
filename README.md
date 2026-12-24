@@ -48,7 +48,7 @@ begins with the first press and starts over when the map changes.
 | Start | 5 | Nothing yet |
 | Standby | 180 | Recruit units and command the army |
 | Main | 120 | The adventurer and all units move |
-| Combat | 5 | The adventurer and its army hit enemies next to them |
+| Combat | 5 | The adventurer and all units hit enemies next to them |
 | Second | 5 | Nothing yet |
 | End | 5 | Nothing yet |
 
@@ -62,9 +62,9 @@ they don't set off when there is too little time left to get to the next one.
 
 ### Combat
 
-The adventurer and each unit in its army hit once per combat phase, if an enemy is on
-one of the 8 tiles around theirs. With several in reach, they hit the one with the
-least health left. Units that nobody has recruited don't fight.
+The adventurer and each unit hit once per combat phase, if an enemy is on one of the 8
+tiles around theirs. With several in reach, they hit the one with the least health
+left. Units fight whether or not somebody has recruited them.
 
 A hit takes `strength + attack` of the attacker minus `armor + defense` of the enemy
 from its health, but at least 1. The rule is `damage` in `game/combat.go`. An enemy
@@ -72,6 +72,16 @@ without health is gone.
 
 Enemies have a red line and a health bar. They stand still and don't hit back yet, and
 nobody can walk onto their tile.
+
+### The boss
+
+A very large red knight guards the door on the house map. He is an enemy like the
+others, but holds two tiles side by side. Units heading for an end point that an enemy
+holds go to the path tiles next to that enemy instead, and fight from there.
+
+While he stands, a new wave of units sets off every few turns: one from each start
+point that has room. Once he is defeated the waves stop, and the units go on to the
+door. His stats are in `entities.json`, and the map file sets his place and the waves.
 
 ## Maps
 
@@ -111,6 +121,13 @@ These fields in a map file set where units walk. All of them are optional.
 
 `enemies` works the same way: it lists the traversable tiles that enemies stand on,
 one each, but not on a start point.
+
+These two put the [boss](#the-boss) on a map:
+
+| Field | Meaning |
+| --- | --- |
+| `boss` | The left one of the two traversable tiles that he stands on |
+| `waveTurns` | A new wave comes every this many turns, a turn being all six phases. With 0 or without it, only the first units come |
 
 Positions count from 0 at the top left. To change the route from code while a
 level is running, call `SetBlocked` or `SetEnds` on the game's `Route`; units
@@ -167,8 +184,8 @@ march, units on the grass return to the path first.
 
 `entities.json` lists the kinds of entity, under `adventurers`, `armyUnits` and
 `enemies`. You play the adventurer named `Hero`, every start point gets the unit named
-`Walker`, and every enemy is the one named `Dummy`; the names are set in
-`game/entity.go`.
+`Walker`, every enemy is the one named `Dummy`, and the boss is the one named `Boss`;
+the names are set in `game/entity.go`.
 
 | Field | Meaning |
 | --- | --- |

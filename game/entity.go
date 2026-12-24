@@ -20,6 +20,7 @@ const (
 	playerAdventurer = "Hero"
 	startUnit        = "Walker"
 	levelEnemy       = "Dummy"
+	levelBoss        = "Boss"
 )
 
 // Size is how big an entity is.
@@ -235,7 +236,7 @@ func loadEntities(path string) (*Entities, error) {
 	if entities.units, err = buildEntities(file.ArmyUnits, filepath.Dir(path), startUnit); err != nil {
 		return nil, fmt.Errorf("invalid army units in %q: %w", path, err)
 	}
-	if entities.enemies, err = buildEntities(file.Enemies, filepath.Dir(path), levelEnemy); err != nil {
+	if entities.enemies, err = buildEntities(file.Enemies, filepath.Dir(path), levelEnemy, levelBoss); err != nil {
 		return nil, fmt.Errorf("invalid enemies in %q: %w", path, err)
 	}
 	return entities, nil
@@ -250,8 +251,8 @@ type entityEntry struct {
 }
 
 // buildEntities checks the entries and loads their sprite sheets from dir. The
-// entity called required has to be among them.
-func buildEntities(entries []entityEntry, dir, required string) (map[string]Entity, error) {
+// entities called required have to be among them.
+func buildEntities(entries []entityEntry, dir string, required ...string) (map[string]Entity, error) {
 	entities := map[string]Entity{}
 	for _, entry := range entries {
 		e := entry.Entity
@@ -275,8 +276,10 @@ func buildEntities(entries []entityEntry, dir, required string) (map[string]Enti
 		}
 		entities[e.Name] = e
 	}
-	if _, ok := entities[required]; !ok {
-		return nil, fmt.Errorf("%q is missing", required)
+	for _, name := range required {
+		if _, ok := entities[name]; !ok {
+			return nil, fmt.Errorf("%q is missing", name)
+		}
 	}
 	return entities, nil
 }

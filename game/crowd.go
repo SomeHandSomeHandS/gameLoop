@@ -34,6 +34,12 @@ func NewCrowd(board *Board, adventurer *Adventurer, units []*Unit) *Crowd {
 	return c
 }
 
+// addUnit puts one more unit in the crowd.
+func (c *Crowd) addUnit(u *Unit) {
+	c.members = append(c.members, u)
+	u.crowd = c
+}
+
 // addEnemies puts enemies in the crowd too.
 func (c *Crowd) addEnemies(enemies []*Enemy) {
 	for _, e := range enemies {
@@ -54,7 +60,7 @@ func (c *Crowd) removeDefeated() {
 func (c *Crowd) enemyOn(p image.Point) bool {
 	return slices.ContainsFunc(c.members, func(m occupant) bool {
 		e, ok := m.(*Enemy)
-		return ok && e.on == p
+		return ok && e.holds(p)
 	})
 }
 
@@ -89,7 +95,9 @@ func (e *Entity) fullTiles(standingOnly bool) [tilesPerLayer]bool {
 	}
 	for _, m := range e.crowd.members {
 		if enemy, ok := m.(*Enemy); ok {
-			full[tileIndex(enemy.on)] = true
+			for _, p := range enemy.occupied() {
+				full[tileIndex(p)] = true
+			}
 		}
 	}
 	return full
