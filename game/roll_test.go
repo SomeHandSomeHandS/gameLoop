@@ -140,27 +140,44 @@ func TestClinkSpots_DontOverlap(t *testing.T) {
 	}
 }
 
-func TestFight_PositionsStayLocked(t *testing.T) {
-	// The first enemy falls to the first attack. The others are left to position 2, and
-	// the fallen one attacks only once.
-	units := armyOn(10, standingColumn(5, 5, 2)...)
-	enemies := testEnemies(100, standingColumn(6, 5, 2)...)
-	for _, u := range units {
-		u.AttackSpeed = AttackNormal
+func TestFight_NextOpponentOnceTheirsFalls(t *testing.T) {
+	// Everyone is next to everyone. Nobody changes opponent before theirs falls.
+	for _, tt := range []struct {
+		name              string
+		health, wantHurts []int
+	}{
+		{"nobody falls", []int{100, 100, 100}, []int{30, 30, 30}},
+		{"first falls", []int{10, 100, 100}, []int{10, 50, 30}},
+		{"tie goes to the lower one", []int{100, 10, 100}, []int{50, 10, 30}},
+		{"closest one falls too", []int{10, 20, 100}, []int{10, 20, 50}},
+		{"nobody left", []int{10, 10, 10}, []int{10, 10, 10}},
+	} {
+		units := armyOn(10, image.Pt(5, 5), image.Pt(5, 5), image.Pt(5, 5))
+		for _, u := range units {
+			u.AttackSpeed = AttackNormal
+		}
+		enemies := testEnemies(100, image.Pt(6, 4), image.Pt(6, 5), image.Pt(6, 6))
+		for i, e := range enemies {
+			e.Health = tt.health[i]
+		}
+		_, b := fightNow(adventurerOn(image.Pt(0, 0)), units, enemies)
+		if got := hurts(enemies); !slices.Equal(got, tt.wantHurts) {
+			t.Errorf("%s: enemies lost %v, want %v", tt.name, got, tt.wantHurts)
+		}
+		if len(b.fought) != 1 {
+			t.Errorf("%s: got %d fights, want 1", tt.name, len(b.fought))
+		}
 	}
-	for _, e := range enemies {
-		e.AttackSpeed = AttackNormal
-	}
-	enemies[0].Health = 10
-	_, b := fightNow(adventurerOn(image.Pt(0, 0)), units, enemies)
-	if got := hurts(enemies); !slices.Equal(got, []int{10, 30}) {
-		t.Errorf("enemies lost %v, want 10 and 30", got)
-	}
-	if got := hurts(units); !slices.Equal(got, []int{1, 3}) {
-		t.Errorf("units lost %v, want 1 and 3", got)
-	}
-	if b.unrecruited.strikes != 4 {
-		t.Errorf("units attacked %d times, want 4", b.unrecruited.strikes)
+}
+
+func TestFight_FallenStopAttacking(t *testing.T) {
+	// The enemy falls to the first attack, but still gets in its own.
+	unit := armyOn(10, image.Pt(5, 5))[0]
+	enemy := testEnemies(10, image.Pt(6, 5))[0]
+	unit.AttackSpeed, enemy.AttackSpeed = AttackNormal, AttackNormal
+	_, b := fightNow(adventurerOn(image.Pt(0, 0)), []*Unit{unit}, []*Enemy{enemy})
+	if unit.hurt != 1 || b.enemies.strikes != 1 || b.unrecruited.strikes != 1 {
+		t.Errorf("unit lost %d to %d attacks and attacked %d times, want 1 each", unit.hurt, b.enemies.strikes, b.unrecruited.strikes)
 	}
 }
 

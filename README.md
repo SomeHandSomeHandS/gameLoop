@@ -104,8 +104,8 @@ When a fight starts, everyone who takes part locks onto the opponent with the sa
 that one isn't in the fight or has fallen, or their army is bigger, they take the closest
 position, and the lower one of two that are equally close. So with all of 5 against 3, positions
 3, 4 and 5 all attack position 3, and nobody attacks 4 and 5. The rules are in `game/ranks.go`.
-Nobody changes opponent during the fight, so once theirs falls, their attacks that are left
-are lost.
+They keep that opponent until it falls. Then their attacks that are left go to the closest
+position still standing in the fight, by the same rule.
 
 Attack speed sets how many attacks someone has in one combat phase:
 

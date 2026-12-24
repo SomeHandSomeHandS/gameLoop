@@ -17,23 +17,28 @@ type fight struct {
 	// members and foes are those who take part: everyone in the armies who stood next to
 	// someone of the other one when the fight was found.
 	members, foes []ranked
-	// pairings are set when the fight starts, and stay the same until it ends.
+	// pairings are set when the fight starts. Only those whose opponent falls get another.
 	pairings []*pairing
 }
 
-// pairing is someone in a fight with the opponent that they attack for all of it.
+// pairing is someone in a fight with the opponent that they attack.
 type pairing struct {
 	attacker ranked
-	target   *Entity
+	// target changes only when it falls.
+	target *Entity
+	// targets is the other army.
+	targets []ranked
 	// by is the line in the battle stats that the attacks count for.
 	by *side
-	// attacks is how often the attacker has attacked this target.
+	// attacks is how often the attacker has attacked in this fight.
 	attacks int
 }
 
 // strike is what one attack comes to.
 type strike struct {
 	*pairing
+	// target is who was attacked, as the pairing's can change afterwards.
+	target *Entity
 	// exchange is when it happens. Everyone's first attacks in a round of fights are
 	// exchange 0, the second ones are 1, and so on.
 	exchange int
@@ -54,8 +59,8 @@ func (f *fight) valid() bool {
 	})
 }
 
-// lock gives everyone who is standing the opponent for their position. They keep it for
-// the whole fight, even once that opponent has fallen.
+// lock gives everyone who is standing the opponent for their position. They keep it
+// until that opponent falls.
 func (f *fight) lock() {
 	f.pairings = append(pairUp(f.side, f.members, f.foes), pairUp(f.foeSide, f.foes, f.members)...)
 }
@@ -68,10 +73,23 @@ func pairUp(by *side, attackers, targets []ranked) []*pairing {
 			continue
 		}
 		if target := opponent(a.position, targets); target != nil {
-			pairings = append(pairings, &pairing{attacker: a, target: target, by: by})
+			pairings = append(pairings, &pairing{attacker: a, target: target, targets: targets, by: by})
 		}
 	}
 	return pairings
+}
+
+// replaceFallen gives everyone whose opponent has fallen the next one, by the same rule as
+// at the start. If nobody is left, they keep the fallen one.
+func (f *fight) replaceFallen() {
+	for _, p := range f.pairings {
+		if p.target.healthLeft() > 0 {
+			continue
+		}
+		if next := opponent(p.attacker.position, p.targets); next != nil {
+			p.target = next
+		}
+	}
 }
 
 // exchange rolls for the attacks of those whose turn it is in this fight. It changes
@@ -83,7 +101,7 @@ func (f *fight) exchange(number int, turns map[*Entity]*pairing, roll roller) []
 		if turns[attacker] != p {
 			continue
 		}
-		s := strike{pairing: p, exchange: number}
+		s := strike{pairing: p, target: p.target, exchange: number}
 		if roll.hits(attacker.Stats, p.target.Stats) {
 			s.hit, s.damage = true, roll.damage(attacker.Stats, p.target.Stats)
 			s.clink = s.damage == 0
@@ -120,6 +138,9 @@ func (b *battle) runRound(round []*fight) []strike {
 	}
 	var all []strike
 	for number := 0; ; number++ {
+		for _, f := range round {
+			f.replaceFallen()
+		}
 		turns := b.turns(round)
 		if len(turns) == 0 {
 			return all
@@ -148,7 +169,7 @@ func (b *battle) runRound(round []*fight) []strike {
 
 // turns picks whom everyone attacks next, out of those they are paired with in the round.
 // The attacks of a combat phase are for all of someone's fights together, so they take
-// turns between those. Whoever has none left, or no opponent standing, isn't in it.
+// turns between those. Whoever has none left, or nobody left to attack, isn't in it.
 func (b *battle) turns(round []*fight) map[*Entity]*pairing {
 	turns := map[*Entity]*pairing{}
 	for _, f := range round {
