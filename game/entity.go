@@ -156,6 +156,13 @@ func (e *Entity) healthLeft() int {
 	return e.Health - e.hurt
 }
 
+// lose takes up to n health, but no more than there is, and returns how much it took.
+func (e *Entity) lose(n int) int {
+	n = min(n, e.healthLeft())
+	e.hurt += n
+	return n
+}
+
 // feet returns where the entity stands, in screen pixels.
 func (e *Entity) feet() (x, y float64) {
 	return e.x + bodyWidth/2, e.y + spriteSize

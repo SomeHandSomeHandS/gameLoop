@@ -18,6 +18,13 @@ func testEnemies(health int, tiles ...image.Point) []*Enemy {
 	return NewEnemies(e, tiles)
 }
 
+// fightNow plays a whole battle, and returns the enemies that are left with its stats.
+func fightNow(a *Adventurer, units []*Unit, enemies []*Enemy) ([]*Enemy, *battle) {
+	b := newBattle(1, a, units, enemies)
+	b.run()
+	return standing(enemies), b
+}
+
 func TestDamage(t *testing.T) {
 	attacker := Stats{Strength: 5, Attack: 4}
 	for _, tt := range []struct{ armor, defense, want int }{{0, 0, 9}, {2, 3, 4}, {5, 4, 1}, {50, 50, 1}} {
@@ -31,11 +38,12 @@ func TestFight_OnlyAdjacentTiles(t *testing.T) {
 	middle := image.Pt(5, 5)
 	a := adventurerOn(middle)
 	a.Entity.Stats = fighter(2, 1).Stats
+	a.Health = 100
 	for x := 3; x <= 7; x++ {
 		for y := 3; y <= 7; y++ {
 			p := image.Pt(x, y)
 			enemies := testEnemies(10, p)
-			fight(a, nil, enemies)
+			fightNow(a, nil, enemies)
 			want := 0
 			if p != middle && p.In(image.Rect(4, 4, 7, 7)) {
 				want = 3
@@ -55,23 +63,9 @@ func TestFight_EveryUnit(t *testing.T) {
 	// This one is next to the enemy too, but in no army.
 	loner := NewUnit(fighter(1000, 0), image.Pt(6, 4))
 
-	enemies, _ := fight(a, []*Unit{left, right, loner}, testEnemies(5000, image.Pt(6, 5)))
+	enemies, _ := fightNow(a, []*Unit{left, right, loner}, testEnemies(5000, image.Pt(6, 5)))
 	if len(enemies) != 1 || enemies[0].hurt != 1111 {
 		t.Fatalf("enemy lost %d, want 1111", enemies[0].hurt)
-	}
-}
-
-func TestFight_HitsWeakestAndMovesOn(t *testing.T) {
-	a := adventurerOn(image.Pt(5, 5))
-	a.Entity.Stats = fighter(10, 0).Stats
-	units := []*Unit{NewUnit(fighter(10, 0), image.Pt(5, 5))}
-	enemies := testEnemies(30, image.Pt(4, 5), image.Pt(6, 5))
-	enemies[1].hurt = 20
-
-	// The first hit defeats the weaker one, so the second goes to the other.
-	left, _ := fight(a, units, enemies)
-	if len(left) != 1 || left[0] != enemies[0] || left[0].hurt != 10 {
-		t.Fatalf("got %d enemies left, the first lost %d", len(left), enemies[0].hurt)
 	}
 }
 

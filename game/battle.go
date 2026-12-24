@@ -10,12 +10,104 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
-// battle is what happened in one round of hits: a line for each side in it.
+// battle is all the fights of one combat phase, with a line of stats for each side.
 type battle struct {
-	// army is the adventurer with its units, and unrecruited is the units in no army.
+	turn int
+	// waiting are the fights still to come, and fought are the finished ones.
+	waiting, fought []*fight
+	// rounds is how many times a group of fights ran at once.
+	rounds int
+
+	// army is the adventurer with its units, and unrecruited is the units in no army,
+	// which fight together as one.
 	army, unrecruited side
 	// boss and enemies are the other side: the boss, and everyone else.
 	boss, enemies side
+
+	friends, loners []occupant
+	foes            []*Enemy
+}
+
+// newBattle finds all the valid fights, without starting them.
+func newBattle(turn int, a *Adventurer, units []*Unit, enemies []*Enemy) *battle {
+	b := &battle{
+		turn:        turn,
+		army:        side{name: a.Name + "'s army"},
+		unrecruited: side{name: "Unrecruited"},
+		enemies:     side{name: "Enemies"},
+		friends:     []occupant{a},
+		foes:        enemies,
+	}
+	for _, u := range units {
+		if u.leader == nil {
+			b.loners = append(b.loners, u)
+		} else {
+			b.friends = append(b.friends, u)
+		}
+	}
+	b.findFights(&b.army, b.friends)
+	b.findFights(&b.unrecruited, b.loners)
+	return b
+}
+
+// findFights puts every valid fight between one army and the enemies in line.
+func (b *battle) findFights(s *side, members []occupant) {
+	for _, e := range b.foes {
+		f := &fight{side: s, members: members, foe: b.foeSide(e), enemy: e}
+		if f.valid() {
+			b.waiting = append(b.waiting, f)
+		}
+	}
+}
+
+// foeSide returns the line in the stats that an enemy belongs to.
+func (b *battle) foeSide(e *Enemy) *side {
+	if e.boss {
+		return &b.boss
+	}
+	return &b.enemies
+}
+
+// run plays all the fights, up to maxFights at once. The next ones are picked only
+// when the whole round is finished. Then it adds up the health of each side.
+func (b *battle) run() {
+	for {
+		var round []*fight
+		round, b.waiting = nextRound(b.waiting)
+		if len(round) == 0 {
+			break
+		}
+		runRound(round)
+		b.fought = append(b.fought, round...)
+		b.rounds++
+	}
+
+	for _, m := range b.friends {
+		b.army.add(m.entity())
+	}
+	for _, m := range b.loners {
+		b.unrecruited.add(m.entity())
+	}
+	for _, e := range b.foes {
+		s := b.foeSide(e)
+		if e.boss {
+			s.name = e.Name
+		}
+		s.add(&e.Entity)
+	}
+}
+
+// title says how many fights there were, such as "Turn 3: 4 fights in 2 rounds".
+func (b *battle) title() string {
+	switch {
+	case len(b.fought) == 0:
+		return fmt.Sprintf("Turn %d: no fights", b.turn)
+	case len(b.fought) == 1:
+		return fmt.Sprintf("Turn %d: 1 fight", b.turn)
+	case b.rounds == 1:
+		return fmt.Sprintf("Turn %d: %d fights at once", b.turn, len(b.fought))
+	}
+	return fmt.Sprintf("Turn %d: %d fights in %d rounds", b.turn, len(b.fought), b.rounds)
 }
 
 // side adds up a group of entities in a battle.
@@ -46,7 +138,8 @@ func battleLine(name, damage, health string) string {
 
 // lines returns the battle stats to show, without the sides that nobody was on.
 func (b *battle) lines() []string {
-	lines := []string{battleLine("Battle", "Damage", "HP left")}
+	header := battleLine("Battle", "Damage", "HP left")
+	lines := []string{fmt.Sprintf("%-*s", len(header), b.title()), header}
 	for _, s := range []side{b.army, b.unrecruited, b.boss, b.enemies} {
 		if s.count > 0 {
 			lines = append(lines, s.String())

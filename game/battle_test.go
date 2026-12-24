@@ -22,13 +22,13 @@ func TestFight_BattleStats(t *testing.T) {
 	boss := NewBoss(testEntity, image.Pt(5, 6))
 	boss.Name, boss.Health = "Red Knight", 50
 	other := testEnemies(30, image.Pt(0, 0))[0]
-	_, b := fight(a, []*Unit{member, far, loner}, []*Enemy{boss, other})
+	_, b := fightNow(a, []*Unit{member, far, loner}, []*Enemy{boss, other})
 
-	// The far unit is in the army's health, but didn't reach anyone.
+	// The boss hits the member back for 1. The far unit is in the army's health, but didn't reach anyone.
 	for _, tt := range []struct{ got, want side }{
-		{b.army, side{name: "Hero's army", count: 3, damage: 15, health: 180, fullHealth: 200}},
+		{b.army, side{name: "Hero's army", count: 3, damage: 15, health: 179, fullHealth: 200}},
 		{b.unrecruited, side{name: "Unrecruited", count: 1, health: 50, fullHealth: 50}},
-		{b.boss, side{name: "Red Knight", count: 1, health: 35, fullHealth: 50}},
+		{b.boss, side{name: "Red Knight", count: 1, damage: 1, health: 35, fullHealth: 50}},
 		{b.enemies, side{name: "Enemies", count: 1, health: 30, fullHealth: 30}},
 	} {
 		if tt.got != tt.want {
@@ -41,7 +41,7 @@ func TestFight_DamageStopsAtHealthLeft(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(20, 0).Stats
 	loner := NewUnit(fighter(20, 0), image.Pt(5, 5))
-	left, b := fight(a, []*Unit{loner}, testEnemies(30, image.Pt(6, 5)))
+	left, b := fightNow(a, []*Unit{loner}, testEnemies(30, image.Pt(6, 5)))
 	if len(left) != 0 || b.army.damage != 20 || b.unrecruited.damage != 10 || b.enemies.health != 0 {
 		t.Fatalf("got %d enemies left and %+v", len(left), b)
 	}
@@ -53,7 +53,7 @@ func TestBattle_LinesFitAndSkipEmptySides(t *testing.T) {
 		boss: side{name: "Red Knight", count: 1, health: 14, fullHealth: 50},
 	}
 	lines := b.lines()
-	if len(lines) != 3 || !strings.Contains(lines[2], "Red Knight") || !strings.Contains(lines[2], "14/50") {
+	if len(lines) != 4 || !strings.Contains(lines[3], "Red Knight") || !strings.Contains(lines[3], "14/50") {
 		t.Fatalf("got lines %q", lines)
 	}
 	for _, line := range lines {
@@ -73,9 +73,15 @@ func TestTurn_BattleStatsMatchTheBoss(t *testing.T) {
 			t.Fatal("boss is still standing after 50 turns")
 		}
 		before := g.boss.healthLeft()
+		playUntil(t, g, PhaseCombat)
+		hurtBefore := g.player.hurt
+		for _, u := range g.units {
+			hurtBefore += u.hurt
+		}
 		playUntil(t, g, PhaseSecond)
 		b := g.battle
-		if b.boss.health != g.boss.healthLeft() || b.army.damage+b.unrecruited.damage != before-b.boss.health {
+		if b.boss.health != g.boss.healthLeft() || b.army.damage+b.unrecruited.damage != before-b.boss.health ||
+			b.boss.damage != b.army.fullHealth-b.army.health+b.unrecruited.fullHealth-b.unrecruited.health-hurtBefore {
 			t.Fatalf("boss went from %d to %d, but the stats are %+v", before, g.boss.healthLeft(), b)
 		}
 		t.Logf("turn %d: red knight has %d left", g.phases.turn+1, b.boss.health)

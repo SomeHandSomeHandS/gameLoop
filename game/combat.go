@@ -6,7 +6,7 @@ import (
 )
 
 // Enemy is an entity that the adventurer and the units fight. It stands still on
-// its tile, which nobody else can enter, and doesn't hit back.
+// its tile, which nobody else can enter, and hits back in every fight.
 type Enemy struct {
 	Entity
 
@@ -64,51 +64,11 @@ func damage(attacker, target Stats) int {
 	return max(1, attacker.Strength+attacker.Attack-target.Armor-target.Defense)
 }
 
-// fight lets the adventurer and each unit, recruited or not, hit one enemy on a tile
-// next to theirs, and returns the enemies that are left and the stats of the battle. Of
-// several enemies in reach, it hits the one with the least health.
-func fight(a *Adventurer, units []*Unit, enemies []*Enemy) ([]*Enemy, *battle) {
-	b := &battle{
-		army:        side{name: a.Name + "'s army"},
-		unrecruited: side{name: "Unrecruited"},
-		enemies:     side{name: "Enemies"},
-	}
-	hit := func(attacker occupant, s *side) {
-		var target *Enemy
-		for _, e := range enemies {
-			if e.healthLeft() > 0 && e.touches(attacker.standsOn()) &&
-				(target == nil || e.healthLeft() < target.healthLeft()) {
-				target = e
-			}
-		}
-		if target != nil {
-			// A hit can't take more health than there is.
-			taken := min(damage(attacker.entity().Stats, target.Stats), target.healthLeft())
-			target.hurt += taken
-			s.damage += taken
-		}
-		s.add(attacker.entity())
-	}
-	hit(a, &b.army)
-	for _, u := range units {
-		if u.leader == nil {
-			hit(u, &b.unrecruited)
-		} else {
-			hit(u, &b.army)
-		}
-	}
-	for _, e := range enemies {
-		if e.boss {
-			b.boss.name = e.Name
-			b.boss.add(&e.Entity)
-		} else {
-			b.enemies.add(&e.Entity)
-		}
-	}
-	left := slices.DeleteFunc(slices.Clone(enemies), func(e *Enemy) bool {
+// standing returns the enemies that have health left.
+func standing(enemies []*Enemy) []*Enemy {
+	return slices.DeleteFunc(slices.Clone(enemies), func(e *Enemy) bool {
 		return e.healthLeft() <= 0
 	})
-	return left, b
 }
 
 // adjacent reports whether two tiles touch, at a side or a corner.
