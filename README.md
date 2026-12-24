@@ -115,8 +115,11 @@ player controls an adventurer, while units walk by themselves.
 
 Each adventurer leads one army. It can recruit only units that nobody has recruited
 yet, and its commands reach only its own army. A blue line marks recruited units,
-and the top left shows the army's size and command. Every map starts with new units
+and the top left shows the army's size, command and weight. Every map starts with new units
 and an empty army.
+
+An army moves at the speed of its slowest unit, whether it follows or marches. Its
+weight is that of all its units together, without the adventurer.
 
 Units keep to the sprite path, except when following: then they cross any
 `traversable` tile, such as grass, but not a house. If the place behind or in front
@@ -133,7 +136,7 @@ the two names are set in `game/entity.go`.
 | `spriteSheet` | Its sprite sheet, relative to `entities.json` |
 | `health` | More than 0 |
 | `armor`, `defense`, `strength`, `attack` | 0 or more |
-| `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second. Units need more than their adventurer to get in front of it |
+| `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second. An army needs more than its adventurer to get in front of it |
 | `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.5 or 2 times the art's size |
 | `weight` | Optional, more than 0. Without it, the entity gets the base weight for its size |
 
