@@ -19,6 +19,11 @@ func TestHeldDir(t *testing.T) {
 		{"right", map[ebiten.Key]int{ebiten.KeyArrowRight: 30}, DirRight, true},
 		{"down", map[ebiten.Key]int{ebiten.KeyArrowDown: 30}, DirDown, true},
 		{"left", map[ebiten.Key]int{ebiten.KeyArrowLeft: 30}, DirLeft, true},
+		{"W", map[ebiten.Key]int{ebiten.KeyW: 1}, DirUp, true},
+		{"A", map[ebiten.Key]int{ebiten.KeyA: 1}, DirLeft, true},
+		{"S", map[ebiten.Key]int{ebiten.KeyS: 1}, DirDown, true},
+		{"D", map[ebiten.Key]int{ebiten.KeyD: 1}, DirRight, true},
+		{"newest of both sets wins", map[ebiten.Key]int{ebiten.KeyArrowUp: 30, ebiten.KeyA: 2}, DirLeft, true},
 		{"newest wins", map[ebiten.Key]int{ebiten.KeyArrowUp: 30, ebiten.KeyArrowRight: 2}, DirRight, true},
 	}
 	for _, tt := range tests {

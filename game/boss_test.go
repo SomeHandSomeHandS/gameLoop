@@ -74,7 +74,7 @@ func TestBoss_HasGuardsInFront(t *testing.T) {
 	for _, r := range armies[1] {
 		r.entity().hurt = r.entity().Health
 	}
-	g.removeDefeated()
+	clearFallen(g)
 	if want := []image.Point{{X: 7, Y: 6}, {X: 8, Y: 6}}; !slices.Equal(g.route.ends, want) {
 		t.Errorf("units head for %v, want %v", g.route.ends, want)
 	}
@@ -165,4 +165,14 @@ func TestLoadLevel_InvalidBoss(t *testing.T) {
 			}
 		})
 	}
+}
+
+// clearFallen takes everyone without health off the map, without waiting for their fall.
+func clearFallen(g *Game) {
+	for _, m := range g.crowd.members {
+		if e := m.entity(); e.healthLeft() <= 0 {
+			e.down = 1000
+		}
+	}
+	g.removeFallen()
 }

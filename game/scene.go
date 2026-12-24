@@ -1,8 +1,10 @@
 package game
 
-// scene is an entity's part in a battle: its attacks, and how it takes the hits. It only
+// scene is an entity's part in a fight: its attacks, and how it takes the hits. It only
 // shows what already happened, and changes no rules.
 type scene struct {
+	// playing is from the first attack by or on the entity until all of it has shown. For
+	// someone who falls, it never ends.
 	playing bool
 	// tick is how many ticks have been played.
 	tick int
@@ -11,22 +13,23 @@ type scene struct {
 	impacts []impactCue
 	// falls is whether the entity falls at the end.
 	falls bool
-	// facing is where the entity looks meanwhile. Afterwards it turns back to
-	// Entity.facing.
-	facing Dir
-	// unseen is the health lost in the battle that the health bar doesn't show yet.
+	// unseen is the health lost that the health bar doesn't show yet.
 	unseen int
 	// flinchTicks is how much of a flinch is left to show.
 	flinchTicks int
+
+	// These go on from one scene to the next.
+
 	// clinkTicks is how much longer to show that the armor stopped a hit.
 	clinkTicks int
+	// swings is how many attacks the entity has shown.
+	swings int
 }
 
 // attackCue is an attack by the entity, starting at a tick of the scene.
 type attackCue struct {
-	start  int
-	anim   animation
-	facing Dir
+	start int
+	anim  animation
 }
 
 // impactCue is a hit on the entity landing at a tick of the scene.
@@ -40,29 +43,29 @@ type impactCue struct {
 
 var attackTicks = attackAnimations[0].ticks()
 
-// setScenes shows every attack at the time of its step, and lets the target take the hit
-// once the attack is over. Fights of a later round show at the same time as those of the
-// first.
-func setScenes(turn int, strikes []strike) {
-	// What is left from before, if anything, is over.
+// addToScenes shows the attacks from now on, and lets the targets take the hits once the
+// attacks are over. The attackers turn to their targets.
+func addToScenes(strikes []strike) {
 	for _, s := range strikes {
-		for _, e := range []*Entity{s.attacker.entity(), s.target} {
-			e.scene = scene{playing: true, facing: e.facing}
+		for _, e := range []*Entity{s.attacker.entity(), s.target.entity()} {
+			if !e.scene.playing {
+				e.scene = scene{playing: true, clinkTicks: e.scene.clinkTicks, swings: e.scene.swings}
+			}
 		}
 	}
 	for _, s := range strikes {
-		e, start := s.attacker.entity(), s.step*stepTicks
-		number := len(e.scene.attacks)
+		e, target := s.attacker.entity(), s.target.entity()
+		e.facing = e.facingTo(target)
 		e.scene.attacks = append(e.scene.attacks, attackCue{
-			start:  start,
-			anim:   attackAnimations[(turn+s.attacker.position+number)%len(attackAnimations)],
-			facing: e.facingTo(s.target),
+			start: e.scene.tick,
+			anim:  attackAnimations[(s.attacker.position+e.scene.swings)%len(attackAnimations)],
 		})
+		e.scene.swings++
 		if s.hit {
-			t := &s.target.scene
-			t.impacts = append(t.impacts, impactCue{at: start + attackTicks, damage: s.damage, clink: s.clink})
+			t := &target.scene
+			t.impacts = append(t.impacts, impactCue{at: t.tick + attackTicks, damage: s.damage, clink: s.clink})
 			t.unseen += s.damage
-			t.falls = s.target.healthLeft() <= 0
+			t.falls = target.healthLeft() <= 0
 		}
 	}
 }
@@ -81,10 +84,10 @@ func (e *Entity) facingTo(other *Entity) Dir {
 	return e.facing
 }
 
-// attacking returns the attack that shows now, or nil.
-func (s *scene) attacking() *attackCue {
+// attacking returns the attack that shows at a tick, or nil.
+func (s *scene) attacking(tick int) *attackCue {
 	for i := range s.attacks {
-		if a := &s.attacks[i]; a.start <= s.tick && s.tick < a.start+attackTicks {
+		if a := &s.attacks[i]; a.start <= tick && tick < a.start+attackTicks {
 			return a
 		}
 	}
@@ -103,17 +106,17 @@ func (s *scene) lastCue() int {
 	return last
 }
 
-// playScene advances the scene by one tick, and reports whether there was any left to
-// play. The entity stands still when there is nothing to show. Whoever has fallen stays on
-// the last frame.
+// playScene advances the scene by one tick, and reports whether it shows anything. If not, the
+// entity stands or moves as usual. Whoever has fallen stays on the last frame.
 func (e *Entity) playScene() bool {
 	s := &e.scene
 	s.clinkTicks = max(0, s.clinkTicks-1)
 	if !s.playing {
 		return false
 	}
+	tick := s.tick
 	for _, i := range s.impacts {
-		if i.at != s.tick {
+		if i.at != tick {
 			continue
 		}
 		s.unseen -= i.damage
@@ -123,24 +126,24 @@ func (e *Entity) playScene() bool {
 			s.flinchTicks = hurtAnimation.ticks()
 		}
 	}
+	s.tick++
 	last := s.lastCue()
-	if a := s.attacking(); a != nil {
+	if a := s.attacking(tick); a != nil {
 		// A flinch waits until the attack is over.
-		s.facing = a.facing
-		e.anim, e.tick = a.anim, s.tick-a.start
-	} else if s.falls && s.tick >= last {
-		e.anim, e.tick = fallAnimation, min(s.tick-last, fallAnimation.ticks()-1)
-	} else if s.flinchTicks > 0 {
+		e.anim, e.tick = a.anim, tick-a.start
+		return true
+	}
+	if s.falls && tick >= last {
+		e.anim, e.tick = fallAnimation, min(tick-last, fallAnimation.ticks()-1)
+		return true
+	}
+	if s.flinchTicks > 0 {
 		e.anim, e.tick = hurtAnimation, hurtAnimation.ticks()-s.flinchTicks
 		s.flinchTicks--
-	} else if s.tick >= last {
-		s.playing = false
-		return false
-	} else {
-		e.anim, e.tick = idleAnimation, s.tick
+		return true
 	}
-	s.tick++
-	return true
+	s.playing = tick < last
+	return false
 }
 
 // shownHealth returns the health to show on the health bar, which drops only when the

@@ -80,6 +80,18 @@ func (l *PhaseLoop) number() int {
 	return l.turn + 1
 }
 
+// step returns which step of the combat phase begins in this tick. It returns false in between,
+// and once all steps are over.
+func (l *PhaseLoop) step() (int, bool) {
+	step := l.tick / stepTicks
+	return step, l.tick%stepTicks == 0 && step < combatSteps
+}
+
+// restart goes back to the first tick of the current phase.
+func (l *PhaseLoop) restart() {
+	l.tick = 0
+}
+
 // ticksLeft returns how many ticks of the current phase are left, with this one.
 func (l *PhaseLoop) ticksLeft() int {
 	return phases[l.current].ticks - l.tick

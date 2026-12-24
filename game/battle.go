@@ -14,8 +14,9 @@ import (
 // battle is all the fights of one combat phase, with a line of stats for each side.
 type battle struct {
 	turn int
-	// waiting are the fights still to come, and fought are the finished ones.
-	waiting, fought []*fight
+	// waiting are the fights still to come, round are the ones going on, and fought are all
+	// that have started.
+	waiting, round, fought []*fight
 	// rounds is how many times a group of fights ran at once.
 	rounds int
 
@@ -49,6 +50,11 @@ func newBattle(turn int, roll roller, a *Adventurer, units []*Unit, enemies []*E
 	for _, u := range units {
 		if u.leader == nil {
 			b.loners = append(b.loners, u)
+		}
+	}
+	for _, e := range enemies {
+		if e.boss {
+			b.boss.name = e.Name
 		}
 	}
 	foes := enemyArmies(enemies)
@@ -89,23 +95,11 @@ func (b *battle) foeSide(e *Enemy) *side {
 	return &b.enemies
 }
 
-// run plays all the fights, up to maxFights at once. The next ones are picked only
-// when the whole round is finished. Then it adds up the health of each side. All of
-// that happens at once, and the scenes show it afterwards.
-func (b *battle) run() {
-	var strikes []strike
-	for {
-		var round []*fight
-		round, b.waiting = nextRound(b.waiting)
-		if len(round) == 0 {
-			break
-		}
-		strikes = append(strikes, b.runRound(round)...)
-		b.fought = append(b.fought, round...)
-		b.rounds++
+// tally adds up the health that each side has now.
+func (b *battle) tally() {
+	for _, s := range []*side{&b.army, &b.unrecruited, &b.boss, &b.enemies} {
+		s.members, s.health, s.fullHealth = 0, 0, 0
 	}
-	setScenes(b.turn, strikes)
-
 	for _, m := range b.friends {
 		b.army.add(m.entity())
 	}
@@ -113,11 +107,7 @@ func (b *battle) run() {
 		b.unrecruited.add(m.entity())
 	}
 	for _, e := range b.foes {
-		s := b.foeSide(e)
-		if e.boss {
-			s.name = e.Name
-		}
-		s.add(&e.Entity)
+		b.foeSide(e).add(&e.Entity)
 	}
 }
 
@@ -173,6 +163,7 @@ func battleLine(name, hits, damage, health string) string {
 
 // lines returns the battle stats to show, without the sides that nobody was on.
 func (b *battle) lines() []string {
+	b.tally()
 	header := battleLine("Battle", "Hits", "Damage", "HP left")
 	lines := []string{fmt.Sprintf("%-*s", len(header), b.title()), header}
 	for _, s := range []side{b.army, b.unrecruited, b.boss, b.enemies} {
@@ -183,14 +174,17 @@ func (b *battle) lines() []string {
 	return lines
 }
 
-// draw shows the battle stats at the bottom of the screen.
-func (b *battle) draw(screen *ebiten.Image) {
+// draw shows the battle stats at the bottom of the screen, or at the top if atTop is set.
+func (b *battle) draw(screen *ebiten.Image, atTop bool) {
 	// These are the size of a character that DebugPrint draws.
 	const charWidth, lineHeight = 6, 16
 	const margin = 4
 	lines := b.lines()
 	width, height := len(lines[0])*charWidth+2*margin, len(lines)*lineHeight+margin
 	left, top := (screenWidth-width)/2, screenHeight-height-margin
+	if atTop {
+		top = margin
+	}
 	vector.FillRect(screen, float32(left), float32(top), float32(width), float32(height), color.RGBA{A: 200}, false)
 	ebitenutil.DebugPrintAt(screen, strings.Join(lines, "\n"), left+margin, top)
 }
