@@ -62,7 +62,7 @@ func TestLoadEntities_OwnSheetAndStats(t *testing.T) {
 	}
 
 	hero, unit := entities.adventurers[playerAdventurer], entities.units[startUnit]
-	want := Stats{Health: 7, Armor: 1, Defense: 2, Speed: 1.25, Strength: 3, Attack: 4, Size: SizeVeryLarge}
+	want := Stats{Health: 7, Armor: 1, Defense: 2, Speed: 1.25, Strength: 3, Attack: 4, Size: SizeVeryLarge, Weight: 2.75}
 	if hero.Stats != want {
 		t.Errorf("got %+v, want %+v", hero.Stats, want)
 	}
@@ -71,6 +71,32 @@ func TestLoadEntities_OwnSheetAndStats(t *testing.T) {
 	}
 	if a, b := hero.sprites.spriteImage.Bounds().Dx(), unit.sprites.spriteImage.Bounds().Dx(); a != 416 || b != 448 {
 		t.Errorf("got sheets %d and %d wide, want 416 and 448", a, b)
+	}
+}
+
+func TestLoadEntities_Weight(t *testing.T) {
+	bases := map[string]float64{
+		"very small": 0.5,
+		"small":      0.75,
+		"medium":     1,
+		"large":      1.5,
+		"very large": 2.75,
+	}
+	for size, base := range bases {
+		stats := strings.Replace(validStats, "very large", size, 1)
+		entities, err := loadEntities(writeEntities(t,
+			entityJSON(playerAdventurer, "a.png", stats),
+			entityJSON(startUnit, "a.png", stats+`, "weight": 4.5`),
+		))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := entities.adventurers[playerAdventurer].Weight; got != base {
+			t.Errorf("%s: got base weight %v, want %v", size, got, base)
+		}
+		if got := entities.units[startUnit].Weight; got != 4.5 {
+			t.Errorf("%s: got weight %v, want its own 4.5", size, got)
+		}
 	}
 }
 
@@ -91,6 +117,7 @@ func TestLoadEntities_Invalid(t *testing.T) {
 		"no health":       {hero, unit(`"health": 7`, `"health": 0`)},
 		"no speed":        {hero, unit("1.25", "0")},
 		"negative stat":   {hero, unit(`"attack": 4`, `"attack": -4`)},
+		"no weight":       {hero, unit(`"attack": 4`, `"attack": 4, "weight": 0`)},
 		"no sheet":        {hero, entityJSON(startUnit, "", validStats)},
 		"missing sheet":   {hero, entityJSON(startUnit, "c.png", validStats)},
 		"sheet not image": {hero, entityJSON(startUnit, entitiesFile, validStats)},

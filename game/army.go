@@ -47,7 +47,29 @@ func (a *Army) String() string {
 	if len(a.units) == 0 {
 		return "Army: none"
 	}
-	return fmt.Sprintf("Army: %d, %v", len(a.units), a.command)
+	return fmt.Sprintf("Army: %d, %v\nWeight: %.2f", len(a.units), a.command, a.weight())
+}
+
+// weight returns what all the units weigh together, without the adventurer.
+func (a *Army) weight() float64 {
+	total := 0.0
+	for _, u := range a.units {
+		total += u.Weight
+	}
+	return total
+}
+
+// speed returns the speed of the slowest unit, which the whole army moves at to
+// stay together. An army without units has speed 0.
+func (a *Army) speed() float64 {
+	if len(a.units) == 0 {
+		return 0
+	}
+	slowest := a.units[0].Speed
+	for _, u := range a.units[1:] {
+		slowest = min(slowest, u.Speed)
+	}
+	return slowest
 }
 
 // update moves every unit one tick, following the command. route is the way to
@@ -63,12 +85,13 @@ func (a *Army) update(leader *Adventurer, route, ground *Route) {
 			u.Halt()
 		}
 	case CommandMarch:
+		speed := a.speed()
 		for _, u := range a.units {
 			if route.Blocked(u.from) && route.Blocked(u.to) {
 				// It followed the leader off the sprite path.
-				u.Update(route.joining(ground))
+				u.walk(route.joining(ground), speed)
 			} else {
-				u.Update(route)
+				u.walk(route, speed)
 			}
 		}
 	}
@@ -80,15 +103,16 @@ func (a *Army) follow(leader *Adventurer, ground *Route, side int) {
 	center := leader.lineStart()
 	toSide := dirSteps[leader.heading].Mul(side)
 	taken := map[image.Point]bool{center: true}
+	armySpeed := a.speed()
 	for i, u := range a.units {
 		place := center.Add(toSide.Mul(i + 1))
 		goal := nearestTile(place, toSide, u.reachable(ground), taken, u.fullTiles(true))
 		taken[goal] = true
 
 		toGoal := ground.To(goal)
-		speed := u.Speed
+		speed := armySpeed
 		if leader.moving && toGoal.stepsFrom(u.from) <= 1 {
-			// Keep pace on the last tile, so that a faster unit runs steadily
+			// Keep pace on the last tile, so that a faster army runs steadily
 			// instead of stopping at every tile to wait for the leader.
 			speed = min(speed, leader.Speed)
 		}
