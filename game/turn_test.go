@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"image"
 	"testing"
 )
@@ -153,5 +154,69 @@ func TestTurn_NewMapStartsOver(t *testing.T) {
 	g.startLevel()
 	if g.phases != (PhaseLoop{}) {
 		t.Fatalf("new map starts in the %v phase", g.phases.current)
+	}
+}
+
+func TestTurn_ArmyCatchesUpBeforeFights(t *testing.T) {
+	g := newTestGame(t)
+	// late is how many ticks into the main phase the adventurer sets off.
+	for _, late := range []int{0, 60, phases[PhaseMain].ticks - 20} {
+		for _, command := range []Command{CommandFollowBehind, CommandFollowInFront} {
+			t.Run(fmt.Sprintf("%v after %d ticks", command, late), func(t *testing.T) {
+				g.startLevel()
+				g.enemies = nil
+				g.units = armyOn(1, image.Pt(3, 12), image.Pt(2, 12), image.Pt(1, 12))
+				g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
+				g.player.x, g.player.y = unitPosition(image.Pt(5, 12))
+				for _, u := range g.units {
+					u.leader = g.player
+				}
+				g.player.army = Army{units: g.units, command: command}
+
+				// Turning around takes the army the furthest.
+				for turn, dir := range []Dir{DirRight, DirLeft, DirRight} {
+					playUntil(t, g, PhaseMain)
+					for g.phases.current == PhaseMain {
+						g.playTick(Orders{dir: dir, walking: phases[PhaseMain].ticks-g.phases.ticksLeft() >= late})
+					}
+					side := dirSteps[dir]
+					if command == CommandFollowBehind {
+						side = side.Mul(-1)
+					}
+					for i, u := range g.units {
+						if want := g.player.tile().Add(side.Mul(i + 1)); u.from != want || u.to != want {
+							t.Errorf("turn %d: unit %d is on %v, want %v", turn, i, u.to, want)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestTurn_WaitsForTheArmyOnlySoLong(t *testing.T) {
+	g := newTestGame(t)
+	playUntil(t, g, PhaseStandby)
+	g.player.x, g.player.y = g.units[0].x, g.units[0].y
+	g.playTick(Orders{recruit: true})
+	playUntil(t, g, PhaseMain)
+	x := 0.0
+	for ticks := 0; g.phases.current == PhaseMain; ticks++ {
+		if ticks > phases[PhaseMain].ticks+maxOvertime+2*ticksPerTile {
+			t.Fatal("the main phase doesn't end")
+		}
+		if ticks == phases[PhaseMain].ticks {
+			x = g.player.x
+		}
+		// Keep the unit from ever arriving.
+		u := g.units[0]
+		if g.overtime > 0 && g.overtime < maxOvertime {
+			u.from, u.to = image.Pt(0, 12), image.Pt(0, 12)
+			u.x, u.y = unitPosition(u.to)
+		}
+		g.playTick(Orders{dir: DirRight, walking: true})
+	}
+	if x != 0 && g.player.x != x {
+		t.Error("the adventurer walked on while waiting for the army")
 	}
 }

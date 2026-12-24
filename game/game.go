@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"log"
+	"math"
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -43,6 +44,10 @@ type Game struct {
 	// battle is set up at the end of the main phase and fought in the combat phase. It
 	// is nil if there was no enemy.
 	battle *battle
+
+	// overtime is how many ticks the main phase has gone on for the army to catch up, and
+	// stillTicks is for how many of the latest ones nobody in it moved.
+	overtime, stillTicks int
 
 	mode          Mode
 	gameOverCount int
@@ -120,6 +125,7 @@ func (g *Game) startLevel() {
 	g.player.army = Army{}
 	g.phases = PhaseLoop{}
 	g.battle = nil
+	g.overtime, g.stillTicks = 0, 0
 	g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
 	g.units = nil
 	for _, u := range NewUnits(g.entities.units[startUnit], g.levels.current.Starts) {
@@ -142,18 +148,36 @@ func (g *Game) startLevel() {
 func (g *Game) aimRoute() {
 	var ends []image.Point
 	for _, end := range g.levels.current.Ends {
-		i := slices.IndexFunc(g.enemies, func(e *Enemy) bool { return e.holds(end) })
-		if i < 0 {
-			ends = append(ends, end)
-			continue
-		}
-		for j := range tilesPerLayer {
-			if p := tileAt(j); g.enemies[i].touches(p) && g.levels.current.board.SpritePath(p) {
-				ends = append(ends, p)
-			}
-		}
+		ends = append(ends, g.openTilesAt(end)...)
 	}
 	g.route.SetEnds(ends)
+}
+
+// openTilesAt returns p if no enemy holds it, or else the sprite path tiles next to that
+// enemy. If other enemies hold all of those, it returns the ones next to them, and so on.
+func (g *Game) openTilesAt(p image.Point) []image.Point {
+	checked := map[image.Point]bool{p: true}
+	for held := []image.Point{p}; len(held) > 0; {
+		var open, next []image.Point
+		for _, q := range held {
+			i := slices.IndexFunc(g.enemies, func(e *Enemy) bool { return e.holds(q) })
+			if i < 0 {
+				open = append(open, q)
+				continue
+			}
+			for j := range tilesPerLayer {
+				if r := tileAt(j); !checked[r] && g.enemies[i].touches(r) && g.levels.current.board.SpritePath(r) {
+					checked[r] = true
+					next = append(next, r)
+				}
+			}
+		}
+		if len(open) > 0 {
+			return open
+		}
+		held = next
+	}
+	return nil
 }
 
 // addUnit puts one more unit on the map.
@@ -248,6 +272,11 @@ func (g *Game) playTick(o Orders) {
 	if g.phases.current == PhaseMain {
 		g.move(o)
 		if g.phases.ticksLeft() == 1 {
+			if g.catchingUp() {
+				g.crowd.arrange()
+				return
+			}
+			g.overtime, g.stillTicks = 0, 0
 			g.battle = nil
 			if len(g.enemies) > 0 {
 				g.battle = newBattle(g.phases.number(), g.player, g.units, g.enemies)
@@ -299,8 +328,29 @@ func (g *Game) retry() {
 	g.mode = ModeGame
 }
 
+// maxOvertime is the most ticks that the main phase waits for the army. Crossing the
+// whole map takes less.
+const maxOvertime = 300
+
+// catchingUp reports whether the main phase has to wait for units that follow the
+// adventurer. They are done once none of them has moved for two ticks, as the first
+// one to stop can still make room for another.
+func (g *Game) catchingUp() bool {
+	if !g.player.army.following() {
+		return false
+	}
+	g.overtime++
+	if slices.ContainsFunc(g.player.army.units, func(u *Unit) bool { return u.moving }) {
+		g.stillTicks = 0
+	} else {
+		g.stillTicks++
+	}
+	return g.stillTicks < 2
+}
+
 // move plays one tick of the main phase, in which everyone can move as many
-// tiles as their speed allows.
+// tiles as their speed allows. Units that follow the adventurer can go on until they
+// have caught up.
 func (g *Game) move(o Orders) {
 	if g.phases.starting() {
 		g.player.tilesLeft = tilesPerTurn(g.player.Speed)
@@ -313,13 +363,21 @@ func (g *Game) move(o Orders) {
 		}
 	}
 	for _, u := range g.units {
+		if u.leader != nil && u.leader.army.following() {
+			u.tilesLeft = math.Inf(1)
+			if g.overtime > maxOvertime {
+				u.tilesLeft = 0
+			}
+			continue
+		}
 		if float64(g.phases.ticksLeft())*u.pace() < tileSize {
 			// It wouldn't reach another tile before the phase ends.
 			u.tilesLeft = 0
 		}
 	}
 
-	g.player.Walk(o.dir, o.walking)
+	// The adventurer's own time is up when the phase only waits for the army.
+	g.player.Walk(o.dir, o.walking && g.overtime == 0)
 	g.player.LeadArmy(g.route, g.ground)
 	for _, u := range g.units {
 		if u.leader == nil {

@@ -68,11 +68,18 @@ func TestTurn_BattleStatsMatchTheBoss(t *testing.T) {
 	if g.boss.Name != "Red Knight" || g.boss.Health != 50 {
 		t.Fatalf("boss is %q with %d health", g.boss.Name, g.boss.Health)
 	}
+	foesLeft := func() int {
+		left := 0
+		for _, e := range g.enemies {
+			left += e.healthLeft()
+		}
+		return left
+	}
 	for g.boss.healthLeft() > 0 {
 		if g.phases.turn > 50 {
 			t.Fatal("boss is still standing after 50 turns")
 		}
-		before := g.boss.healthLeft()
+		before := foesLeft()
 		playUntil(t, g, PhaseCombat)
 		hurtBefore := g.player.hurt
 		for _, u := range g.units {
@@ -80,11 +87,11 @@ func TestTurn_BattleStatsMatchTheBoss(t *testing.T) {
 		}
 		playUntil(t, g, PhaseSecond)
 		b := g.battle
-		if b.boss.health != g.boss.healthLeft() || b.army.damage+b.unrecruited.damage != before-b.boss.health ||
-			b.boss.damage != b.army.fullHealth-b.army.health+b.unrecruited.fullHealth-b.unrecruited.health-hurtBefore {
-			t.Fatalf("boss went from %d to %d, but the stats are %+v", before, g.boss.healthLeft(), b)
+		if b.boss.health != g.boss.healthLeft() || b.army.damage+b.unrecruited.damage != before-foesLeft() ||
+			b.boss.damage+b.enemies.damage != b.army.fullHealth-b.army.health+b.unrecruited.fullHealth-b.unrecruited.health-hurtBefore {
+			t.Fatalf("enemies went from %d to %d, but the stats are %+v", before, foesLeft(), b)
 		}
-		t.Logf("turn %d: red knight has %d left", g.phases.turn+1, b.boss.health)
+		t.Logf("turn %d: red knight has %d left and his guards %d", g.phases.turn+1, b.boss.health, b.enemies.health)
 		playUntil(t, g, PhaseStart)
 	}
 	// With no enemy left, there is no battle.

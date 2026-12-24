@@ -2,6 +2,7 @@
     "name": "house layer",
     "starts": [{"x": 0, "y": 14}, {"x": 7, "y": 14}, {"x": 14, "y": 14}],
     "ends": [{"x": 7, "y": 5}],
+    "enemies": [{"x": 6, "y": 6}, {"x": 7, "y": 6}, {"x": 8, "y": 6}],
     "boss": {"x": 7, "y": 5},
     "waveTurns": 3,
     "layers": [

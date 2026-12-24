@@ -50,6 +50,11 @@ func (a *Army) String() string {
 	return fmt.Sprintf("Army: %d, %v\nWeight: %.2f", len(a.units), a.command, a.weight())
 }
 
+// following reports whether the units have to keep up with the adventurer.
+func (a *Army) following() bool {
+	return len(a.units) > 0 && (a.command == CommandFollowBehind || a.command == CommandFollowInFront)
+}
+
 // weight returns what all the units weigh together, without the adventurer.
 func (a *Army) weight() float64 {
 	total := 0.0

@@ -61,6 +61,11 @@ whole tiles, but at least 1. An army counts with the speed of its slowest unit. 
 is `tilesPerSpeed` in `game/phase.go`. Units always end the phase on a whole tile, so
 they don't set off when there is too little time left to get to the next one.
 
+Units that follow the adventurer have no such limit, so that the army is caught up before
+the game looks for fights. If they are still on their way when the time is up, the main
+phase goes on until they are in line, while the adventurer stands still. It waits at most
+`maxOvertime` ticks, set in `game/game.go`. Units told to stop or march don't hold it up.
+
 ### Combat
 
 A fight is one army against one enemy army, however many are in them, when someone from
@@ -121,6 +126,9 @@ their tile. The adventurer and units get a blue health bar once they are hurt.
 The Red Knight, who is very large, guards the door on the house map. He is an enemy like the
 others, but holds two tiles side by side. Units heading for an end point that an enemy
 holds go to the path tiles next to that enemy instead, and fight from there.
+
+An army of three medium enemies waits in front of him. Units go for them first, as they
+are in the way.
 
 While he stands, a new wave of units sets off every few turns: one from each start
 point that has room, up to the [friendly cap](#friendly-cap). Once he is defeated the waves stop, and the units go on to the

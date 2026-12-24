@@ -55,6 +55,31 @@ func TestBoss_HitFromAroundBothTiles(t *testing.T) {
 	}
 }
 
+func TestBoss_HasGuardsInFront(t *testing.T) {
+	g := newBossGame(t)
+	armies := enemyArmies(g.enemies)
+	if len(armies) != 2 || len(armies[1]) != 3 {
+		t.Fatalf("got %d enemy armies, want the boss and an army of 3", len(armies))
+	}
+	for _, r := range armies[1] {
+		if r.entity().Size != SizeMedium || !g.boss.touches(r.standsOn()) || r.standsOn().Y <= g.boss.on.Y {
+			t.Errorf("guard %d isn't medium and in front of the boss", r.position)
+		}
+	}
+
+	// Units go for the guards first, and for the boss once they have fallen.
+	if want := []image.Point{{X: 7, Y: 7}, {X: 8, Y: 7}}; !slices.Equal(g.route.ends, want) {
+		t.Errorf("units head for %v, want %v", g.route.ends, want)
+	}
+	for _, r := range armies[1] {
+		r.entity().hurt = r.entity().Health
+	}
+	g.removeDefeated()
+	if want := []image.Point{{X: 7, Y: 6}, {X: 8, Y: 6}}; !slices.Equal(g.route.ends, want) {
+		t.Errorf("units head for %v, want %v", g.route.ends, want)
+	}
+}
+
 // mostUnits returns how many of the start unit the friendly cap leaves room for.
 func mostUnits(g *Game) int {
 	return (friendlyCap - g.player.Size.count()) / g.entities.units[startUnit].Size.count()
