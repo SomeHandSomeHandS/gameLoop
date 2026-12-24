@@ -39,7 +39,8 @@ func writeEntities(t *testing.T, adventurer string, units ...string) string {
 		}
 	}
 	path := filepath.Join(dir, entitiesFile)
-	data := `{"adventurers": [` + adventurer + `], "armyUnits": [` + strings.Join(units, ",") + `]}`
+	data := `{"adventurers": [` + adventurer + `], "armyUnits": [` + strings.Join(units, ",") + `], "enemies": [` +
+		entityJSON(levelEnemy, "a.png", validStats) + `]}`
 	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
 	}

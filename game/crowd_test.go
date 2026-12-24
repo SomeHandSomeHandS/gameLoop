@@ -273,7 +273,7 @@ func TestNewGame_LimitsTiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if g.player.crowd == nil || len(g.player.crowd.members) != 1+len(g.units) {
+		if g.player.crowd == nil || len(g.player.crowd.members) != 1+len(g.units)+len(g.enemies) {
 			t.Fatal("not everyone is in the crowd")
 		}
 		g.levels.setLevel()

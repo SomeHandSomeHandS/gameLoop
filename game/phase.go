@@ -1,5 +1,7 @@
 package game
 
+import "math"
+
 // Phase is one part of a turn. The game goes through the phases in order, then
 // starts again from the first.
 type Phase int
@@ -20,11 +22,13 @@ var phases = [...]struct {
 	ticks int
 }{
 	PhaseStart:   {"Start", 5},
-	PhaseStandby: {"Standby", 5},
-	PhaseMain:    {"Main", 5},
-	PhaseCombat:  {"Combat", 5},
-	PhaseSecond:  {"Second", 5},
-	PhaseEnd:     {"End", 5},
+	PhaseStandby: {"Standby", 180},
+	// Walking a tile takes 16 ticks divided by the speed, so a much shorter main
+	// phase leaves no time to use up everyone's tiles.
+	PhaseMain:   {"Main", 120},
+	PhaseCombat: {"Combat", 5},
+	PhaseSecond: {"Second", 5},
+	PhaseEnd:    {"End", 5},
 }
 
 func (p Phase) String() string {
@@ -36,12 +40,32 @@ func (p Phase) next() Phase {
 	return (p + 1) % Phase(len(phases))
 }
 
+// tilesPerSpeed is how many tiles an entity can move in one main phase for each
+// point of speed.
+const tilesPerSpeed = 2
+
+// tilesPerTurn returns how many whole tiles someone with this speed can move in
+// one main phase. Even the slowest can move one.
+func tilesPerTurn(speed float64) float64 {
+	return max(1, math.Floor(speed*tilesPerSpeed))
+}
+
 // PhaseLoop keeps track of the current phase. The zero value is at the beginning
 // of the start phase.
 type PhaseLoop struct {
 	current Phase
 	// tick is how many ticks of the current phase have passed.
 	tick int
+}
+
+// starting reports whether this is the first tick of the current phase.
+func (l *PhaseLoop) starting() bool {
+	return l.tick == 0
+}
+
+// ticksLeft returns how many ticks of the current phase are left, with this one.
+func (l *PhaseLoop) ticksLeft() int {
+	return phases[l.current].ticks - l.tick
 }
 
 // Update moves the loop on one tick, to the next phase once the current one has

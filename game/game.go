@@ -27,12 +27,14 @@ type Game struct {
 	// units are all the army units on the map, recruited or not.
 	units []*Unit
 
-	// crowd is the player and the units together.
+	enemies []*Enemy
+
+	// crowd is the player, the units and the enemies together.
 	crowd *Crowd
 
 	entities *Entities
 
-	// phases runs only while playing, and carries on across map changes.
+	// phases runs only while playing, and starts over on every map.
 	phases PhaseLoop
 
 	mode          Mode
@@ -101,14 +103,17 @@ func NewGame() (*Game, error) {
 	return g, nil
 }
 
-// startLevel puts new units on the current level's start points. The adventurer
-// leaves its army behind on the last level.
+// startLevel puts new units and enemies on the current level and starts over
+// from the start phase. The adventurer leaves its army behind on the last level.
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
 	g.ground = NewGround(g.levels.current)
 	g.units = NewUnits(g.entities.units[startUnit], g.levels.current.Starts)
 	g.player.army = Army{}
+	g.phases = PhaseLoop{}
 	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
+	g.enemies = NewEnemies(g.entities.enemies[levelEnemy], g.levels.current.Enemies)
+	g.crowd.addEnemies(g.enemies)
 }
 
 // toggleBlocked blocks or opens a sprite path tile during play. Other tiles
@@ -125,6 +130,9 @@ func (g *Game) Update() error {
 	g.player.Animate()
 	for _, u := range g.units {
 		u.Animate()
+	}
+	for _, e := range g.enemies {
+		e.Animate()
 	}
 
 	switch g.mode {
@@ -150,27 +158,69 @@ func (g *Game) Update() error {
 		if tile, ok := blockedTileClick(); ok {
 			g.toggleBlocked(tile)
 		}
-		// update game state
-		g.player.Walk(g.input.Dir())
-		if shouldRecruit(inpututil.IsKeyJustPressed) {
-			g.player.Recruit(g.units)
-		}
-		if c, ok := pressedCommand(inpututil.IsKeyJustPressed); ok {
-			g.player.Command(c)
-		}
-		g.player.LeadArmy(g.route, g.ground)
-		for _, u := range g.units {
-			if u.leader == nil {
-				u.Update(g.route)
-			}
-		}
-		g.crowd.arrange()
-		g.phases.Update()
+		g.playTick(g.input.Orders())
 
 	case ModeGameOver:
 		return ebiten.Termination
 	}
 	return nil
+}
+
+// playTick plays one tick of the current phase. Orders that the phase doesn't
+// allow are ignored.
+func (g *Game) playTick(o Orders) {
+	if g.phases.current == PhaseMain {
+		g.move(o)
+	} else {
+		g.player.Walk(0, false)
+		for _, u := range g.units {
+			u.Halt()
+		}
+	}
+	if g.phases.current == PhaseStandby {
+		if o.recruit {
+			g.player.Recruit(g.units)
+		}
+		if o.commanding {
+			g.player.Command(o.command)
+		}
+	}
+	// There is one round of hits in each combat phase, however long it is.
+	if g.phases.current == PhaseCombat && g.phases.starting() {
+		g.enemies = fight(g.player, g.enemies)
+		g.crowd.removeDefeated()
+	}
+	g.crowd.arrange()
+	g.phases.Update()
+}
+
+// move plays one tick of the main phase, in which everyone can move as many
+// tiles as their speed allows.
+func (g *Game) move(o Orders) {
+	if g.phases.starting() {
+		g.player.tilesLeft = tilesPerTurn(g.player.Speed)
+		for _, u := range g.units {
+			speed := u.Speed
+			if u.leader != nil {
+				speed = u.leader.army.speed()
+			}
+			u.tilesLeft = tilesPerTurn(speed)
+		}
+	}
+	for _, u := range g.units {
+		if float64(g.phases.ticksLeft())*u.pace() < tileSize {
+			// It wouldn't reach another tile before the phase ends.
+			u.tilesLeft = 0
+		}
+	}
+
+	g.player.Walk(o.dir, o.walking)
+	g.player.LeadArmy(g.route, g.ground)
+	for _, u := range g.units {
+		if u.leader == nil {
+			u.Update(g.route)
+		}
+	}
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
@@ -179,19 +229,40 @@ func (g *Game) Draw(screen *ebiten.Image) {
 
 	for _, m := range g.crowd.drawOrder() {
 		if u, ok := m.(*Unit); ok && u.leader != nil {
-			drawArmyMark(screen, u)
+			drawMark(screen, &u.Entity, armyColor)
+		}
+		if e, ok := m.(*Enemy); ok {
+			drawMark(screen, &e.Entity, enemyColor)
 		}
 		m.entity().Draw(screen)
+	}
+	for _, e := range g.enemies {
+		drawHealthBar(screen, &e.Entity)
 	}
 
 	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\nPhase: %v\n%v", ebiten.ActualTPS(), g.phases.current, &g.player.army))
 }
 
-// drawArmyMark underlines a unit that has been recruited.
-func drawArmyMark(screen *ebiten.Image, u *Unit) {
+var (
+	armyColor  = color.RGBA{R: 40, G: 90, B: 220, A: 255}
+	enemyColor = color.RGBA{R: 220, G: 40, B: 40, A: 255}
+)
+
+// drawHealthBar shows over an entity's head how much of its health is left.
+func drawHealthBar(screen *ebiten.Image, e *Entity) {
+	const width, height = 16, 3
+	x, y := e.drawnFeet()
+	left, top := float32(x)-width/2, float32(y-bodyUp*e.Size.scale())-height-1
+	full := float32(width) * float32(e.healthLeft()) / float32(e.Health)
+	vector.FillRect(screen, left, top, width, height, color.RGBA{A: 255}, false)
+	vector.FillRect(screen, left, top, full, height, enemyColor, false)
+}
+
+// drawMark underlines an entity, to show whose side it is on.
+func drawMark(screen *ebiten.Image, e *Entity, c color.Color) {
 	const width, height = 14, 3
-	x, y := u.drawnFeet()
-	vector.FillRect(screen, float32(x)-width/2, float32(y)-1, width, height, color.RGBA{R: 40, G: 90, B: 220, A: 255}, false)
+	x, y := e.drawnFeet()
+	vector.FillRect(screen, float32(x)-width/2, float32(y)-1, width, height, c, false)
 }
 
 // drawBlockedTiles shades the tiles that were blocked during play.
