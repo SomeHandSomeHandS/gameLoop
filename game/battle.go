@@ -18,42 +18,44 @@ type battle struct {
 	// rounds is how many times a group of fights ran at once.
 	rounds int
 
-	// army is the adventurer with its units, and unrecruited is the units in no army,
-	// which fight together as one.
+	// army is the adventurer with its units, and unrecruited is all the other units.
 	army, unrecruited side
 	// boss and enemies are the other side: the boss, and everyone else.
 	boss, enemies side
 
-	friends, loners []occupant
-	foes            []*Enemy
+	friends []ranked
+	loners  []*Unit
+	foes    []*Enemy
 }
 
-// newBattle finds all the valid fights, without starting them.
+// newBattle finds all the valid fights, without starting them. Units that nobody has
+// recruited, and enemies, are in an army with those they stand together with.
 func newBattle(turn int, a *Adventurer, units []*Unit, enemies []*Enemy) *battle {
 	b := &battle{
 		turn:        turn,
 		army:        side{name: a.Name + "'s army"},
 		unrecruited: side{name: "Unrecruited"},
 		enemies:     side{name: "Enemies"},
-		friends:     []occupant{a},
+		friends:     a.ranks(),
 		foes:        enemies,
 	}
 	for _, u := range units {
 		if u.leader == nil {
 			b.loners = append(b.loners, u)
-		} else {
-			b.friends = append(b.friends, u)
 		}
 	}
-	b.findFights(&b.army, b.friends)
-	b.findFights(&b.unrecruited, b.loners)
+	foes := enemyArmies(enemies)
+	b.findFights(&b.army, b.friends, foes)
+	for _, army := range armiesOf(b.loners) {
+		b.findFights(&b.unrecruited, army, foes)
+	}
 	return b
 }
 
-// findFights puts every valid fight between one army and the enemies in line.
-func (b *battle) findFights(s *side, members []occupant) {
-	for _, e := range b.foes {
-		f := &fight{side: s, members: members, foe: b.foeSide(e), enemy: e}
+// findFights puts every valid fight between one army and the enemy armies in line.
+func (b *battle) findFights(s *side, army []ranked, foes [][]ranked) {
+	for _, foe := range foes {
+		f := &fight{side: s, members: army, foeSide: b.foeSide(foe[0].occupant.(*Enemy)), foes: foe}
 		if f.valid() {
 			b.waiting = append(b.waiting, f)
 		}

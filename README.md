@@ -63,21 +63,35 @@ they don't set off when there is too little time left to get to the next one.
 
 ### Combat
 
-A fight is one army against one enemy, such as the boss, with someone from the army on
-one of the 8 tiles around the enemy. The adventurer and its units are one army, and the
-units that nobody has recruited fight together as another. All the fights in one combat
-phase are the battle.
+A fight is one army against one enemy army, however many are in them, when someone from
+one stands on one of the 8 tiles around someone from the other. Three against three is
+one fight. All the fights in one combat phase are the battle. These are the armies:
+
+- The adventurer and its units.
+- Units that nobody has recruited, with those they stand together with, on the same tile
+  or on tiles that touch.
+- Enemies, with those they stand together with in the same way.
+- A boss, always alone.
 
 The game finds the fights at the end of the main phase. In the combat phase, up to 3 of
 them run at the same time, each in its own goroutine. When all of those are finished, it
 picks the next 3 from the fights that are still valid, and so on until none are left. A
-fight is off if its enemy has fallen, or everyone who could reach it. The 3 is `maxFights`
-in `game/fight.go`.
+fight is off if nobody left in one army stands next to someone left in the other. The 3
+is `maxFights` in `game/fight.go`.
 
-In each fight, everyone in the army who is next to the enemy hits it once, and the enemy
-hits back once, at the one of them with the least health left. So whoever is next to two
-enemies is in two fights, and hits both. Hits in fights that run together land at the
-same time, so even an enemy that falls hits back.
+Everyone in an army has a position in it, counted from 1, and it shows next to their feet
+in the adventurer's army and in enemy armies. The adventurer is 1, followed by its units
+in the order they were recruited. Enemies go by their order in the map file. When someone
+falls, the ones behind move up after the battle.
+
+In each fight, everyone hits once, at the opponent with the same position. If there is
+none, because their army is bigger or that opponent has fallen, they hit the closest
+position, and the higher one of two that are equally close. So with 5 against 3, positions
+3, 4 and 5 all hit position 3, and nobody hits 4 and 5. The rules are in `game/ranks.go`.
+
+The whole army takes part, also those further back or left behind somewhere. Whoever is in an army
+that is in two fights hits in both. Hits in fights that run together land at the same
+time, so even someone who falls hits back.
 
 A hit takes `strength + attack` of the attacker minus `armor + defense` of the target
 from its health, but at least 1. The rule is `damage` in `game/combat.go`. Enemies and
