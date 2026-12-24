@@ -26,11 +26,19 @@ var phases = [...]struct {
 	// Walking a tile takes 16 ticks divided by the speed, so a much shorter main
 	// phase leaves no time to use up everyone's tiles.
 	PhaseMain: {"Main", 120},
-	// This is just enough to show maxAttacks attacks and a fall at the end.
-	PhaseCombat: {"Combat", 210},
+	// The last part is for those who fall at the end.
+	PhaseCombat: {"Combat", combatSteps*stepTicks + 48},
 	PhaseSecond: {"Second", 5},
 	PhaseEnd:    {"End", 5},
 }
+
+const (
+	// combatSteps is how many steps the combat phase has for attacks.
+	combatSteps = 24
+	// stepTicks is how many ticks one of them takes. The fastest entities have to be able to
+	// attack and flinch before their next attack.
+	stepTicks = 8
+)
 
 func (p Phase) String() string {
 	return phases[p].name

@@ -48,7 +48,7 @@ func TestScene_AttackThenReact(t *testing.T) {
 		}
 	}
 
-	if a.anim != idleAnimation || len(a.scene.beats) != 0 {
+	if a.anim != idleAnimation || a.scene.playing {
 		t.Errorf("adventurer plays %+v after the battle, want idle", a.anim)
 	}
 	for range 100 {
@@ -60,7 +60,7 @@ func TestScene_AttackThenReact(t *testing.T) {
 }
 
 func TestScene_EveryAttackInStep(t *testing.T) {
-	// The adventurer attacks three times and the enemy once. The second attack is blocked.
+	// The adventurer attacks four times and the enemy once. The second attack is blocked.
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(10, 1).Stats
 	a.Health, a.AttackSpeed = 100, AttackNormal
@@ -86,6 +86,7 @@ func TestScene_EveryAttackInStep(t *testing.T) {
 		{[2]bool{true, true}, [2]bool{true, true}},
 		{[2]bool{true, false}, [2]bool{false, false}},
 		{[2]bool{true, false}, [2]bool{false, true}},
+		{[2]bool{true, false}, [2]bool{false, true}},
 	}
 	for i, w := range want {
 		for name, tt := range map[string]struct {
@@ -93,7 +94,7 @@ func TestScene_EveryAttackInStep(t *testing.T) {
 			want [2]bool
 		}{"adventurer": {&a.Entity, w.adventurer}, "enemy": {&enemy.Entity, w.enemy}} {
 			var got [2]bool
-			for tick := range beatTicks {
+			for tick := range combatSteps / AttackNormal.attacks() * stepTicks {
 				tt.e.Animate()
 				if tick < attackTicks {
 					got[0] = got[0] || slices.Contains(attackAnimations[:], tt.e.anim)
@@ -111,16 +112,54 @@ func TestScene_EveryAttackInStep(t *testing.T) {
 	}
 }
 
+func TestScene_FlinchWaitsForTheAttack(t *testing.T) {
+	// The second hit, from step 4, lands at tick 52. The adventurer's own second attack,
+	// from step 6, runs until tick 68.
+	a := adventurerOn(image.Pt(5, 5))
+	a.Health, a.AttackSpeed = 100, AttackNormal
+	enemy := testEnemies(100, image.Pt(4, 5))[0]
+	enemy.Strength, enemy.AttackSpeed = 10, AttackFast
+	fightNow(a, nil, []*Enemy{enemy})
+	for tick := range 81 {
+		a.Animate()
+		if got, want := slices.Contains(attackAnimations[:], a.anim), tick < 20 || tick >= 48 && tick < 68; got != want {
+			t.Errorf("tick %d: attack shows is %v, want %v", tick, got, want)
+		}
+		if got, want := a.anim == hurtAnimation, tick >= 20 && tick < 32 || tick >= 68 && tick < 80; got != want {
+			t.Errorf("tick %d: flinch shows is %v, want %v", tick, got, want)
+		}
+		want := 0
+		if tick >= 20 {
+			want = 10
+		}
+		if tick >= 52 {
+			want = 20
+		}
+		if got := a.Health - a.shownHealth(); got != want {
+			t.Errorf("tick %d: health bar is down by %d, want %d", tick, got, want)
+		}
+	}
+}
+
 func TestScene_FitsInCombat(t *testing.T) {
 	for _, attack := range attackAnimations {
 		if attack.ticks() != attackTicks {
 			t.Errorf("an attack takes %d ticks and another %d", attack.ticks(), attackTicks)
 		}
 	}
-	// The scene starts on the second tick.
-	last := attackTicks + max(hurtAnimation.ticks(), fallAnimation.ticks())
-	if ticks := 1 + (maxAttacks-1)*beatTicks + last; ticks > phases[PhaseCombat].ticks {
-		t.Errorf("the longest battle takes %d ticks, but combat has %d", ticks, phases[PhaseCombat].ticks)
+	for speed, info := range attackSpeeds {
+		if combatSteps%info.attacks != 0 {
+			t.Errorf("%d attacks don't fit evenly in %d steps", info.attacks, combatSteps)
+		}
+		between := combatSteps / info.attacks * stepTicks
+		if attackTicks+hurtAnimation.ticks() > between {
+			t.Errorf("%v: attacking and flinching takes longer than the %d ticks between attacks", speed, between)
+		}
+		// The scene starts on the second tick.
+		last := combatSteps*stepTicks - between
+		if ticks := 1 + last + attackTicks + fallAnimation.ticks(); ticks > phases[PhaseCombat].ticks {
+			t.Errorf("%v: the longest battle takes %d ticks, but combat has %d", speed, ticks, phases[PhaseCombat].ticks)
+		}
 	}
 }
 

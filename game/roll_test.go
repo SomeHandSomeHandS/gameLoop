@@ -7,7 +7,7 @@ import (
 )
 
 func TestAttackSpeed_Attacks(t *testing.T) {
-	for name, want := range map[string]int{"very fast": 5, "fast": 4, "normal": 3, "slow": 2, "very slow": 1} {
+	for name, want := range map[string]int{"fast": 6, "normal": 4, "slow": 2} {
 		var speed AttackSpeed
 		if err := speed.UnmarshalText([]byte(name)); err != nil {
 			t.Fatal(err)
@@ -31,6 +31,35 @@ func rolls(t *testing.T, low map[int]int, results map[int]int) roller {
 			t.Errorf("roll up to %d starts at %d, want %d", high, from, low[high])
 		}
 		return results[high]
+	}
+}
+
+func TestAttackSpeed_SpreadOverCombat(t *testing.T) {
+	for speed, want := range map[AttackSpeed][]int{
+		AttackSlow:   {0, 12},
+		AttackNormal: {0, 6, 12, 18},
+		AttackFast:   {0, 4, 8, 12, 16, 20},
+	} {
+		var steps []int
+		for step := range combatSteps {
+			if speed.attacksIn(step) {
+				steps = append(steps, step)
+			}
+		}
+		if !slices.Equal(steps, want) {
+			t.Errorf("%v attacks in steps %v, want %v", speed, steps, want)
+		}
+	}
+}
+
+func TestFight_FasterOnesGetMoreAttacksInBeforeAFall(t *testing.T) {
+	// The unit's third attack is in step 8, before the enemy's second one in step 12.
+	unit := armyOn(10, image.Pt(5, 5))[0]
+	enemy := testEnemies(30, image.Pt(6, 5))[0]
+	unit.AttackSpeed, enemy.AttackSpeed = AttackFast, AttackSlow
+	_, b := fightNow(adventurerOn(image.Pt(0, 0)), []*Unit{unit}, []*Enemy{enemy})
+	if b.unrecruited.strikes != 3 || b.enemies.strikes != 1 || enemy.healthLeft() != 0 {
+		t.Errorf("unit attacked %d times and the enemy %d, want 3 and 1", b.unrecruited.strikes, b.enemies.strikes)
 	}
 }
 
@@ -84,8 +113,8 @@ func TestFight_BlockedAttacksDoNoDamage(t *testing.T) {
 	enemy := testEnemies(100, image.Pt(6, 5))[0]
 	enemy.Defense = 1
 	_, b := fightNow(a, nil, []*Enemy{enemy})
-	if enemy.hurt != 0 || b.army.strikes != 3 || b.army.hits != 0 || b.army.damage != 0 {
-		t.Errorf("enemy lost %d to %+v, want 3 blocked attacks", enemy.hurt, b.army)
+	if enemy.hurt != 0 || b.army.strikes != 4 || b.army.hits != 0 || b.army.damage != 0 {
+		t.Errorf("enemy lost %d to %+v, want 4 blocked attacks", enemy.hurt, b.army)
 	}
 	// The enemy still hits, as the adventurer has no defense.
 	if a.hurt != 1 || b.enemies.hits != 1 {
@@ -121,6 +150,20 @@ func TestClink_OnlyWhenArmorStopsAHit(t *testing.T) {
 	}
 }
 
+func TestClink_NotForHitsOnTheFallen(t *testing.T) {
+	// Both attacks land together. The first one takes all the health, so the second does
+	// no damage, but the armor didn't stop it.
+	units := armyOn(10, image.Pt(5, 5), image.Pt(5, 5))
+	enemy := testEnemies(10, image.Pt(6, 5))[0]
+	fightNow(adventurerOn(image.Pt(0, 0)), units, []*Enemy{enemy})
+	for range phases[PhaseCombat].ticks {
+		enemy.Animate()
+		if enemy.scene.clinkTicks > 0 {
+			t.Fatal("clink above a fallen enemy")
+		}
+	}
+}
+
 func TestClinkSpots_DontOverlap(t *testing.T) {
 	var members []occupant
 	for _, e := range testEnemies(10, image.Pt(5, 5), image.Pt(6, 5), image.Pt(6, 5), image.Pt(7, 5), image.Pt(0, 5), image.Pt(14, 5)) {
@@ -146,10 +189,10 @@ func TestFight_NextOpponentOnceTheirsFalls(t *testing.T) {
 		name              string
 		health, wantHurts []int
 	}{
-		{"nobody falls", []int{100, 100, 100}, []int{30, 30, 30}},
-		{"first falls", []int{10, 100, 100}, []int{10, 50, 30}},
-		{"tie goes to the lower one", []int{100, 10, 100}, []int{50, 10, 30}},
-		{"closest one falls too", []int{10, 20, 100}, []int{10, 20, 50}},
+		{"nobody falls", []int{100, 100, 100}, []int{40, 40, 40}},
+		{"first falls", []int{10, 100, 100}, []int{10, 70, 40}},
+		{"tie goes to the lower one", []int{100, 10, 100}, []int{70, 10, 40}},
+		{"closest one falls too", []int{10, 20, 100}, []int{10, 20, 80}},
 		{"nobody left", []int{10, 10, 10}, []int{10, 10, 10}},
 	} {
 		units := armyOn(10, image.Pt(5, 5), image.Pt(5, 5), image.Pt(5, 5))
@@ -182,13 +225,13 @@ func TestFight_FallenStopAttacking(t *testing.T) {
 }
 
 func TestBattle_FightsShareTheAttacks(t *testing.T) {
-	// Three attacks go to the first, the second and the first enemy again.
+	// Four attacks go to the first and the second enemy in turn.
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(10, 0).Stats
 	a.Health, a.AttackSpeed = 100, AttackNormal
 	enemies := loneEnemies(100, image.Pt(4, 5), image.Pt(6, 5))
 	fightNow(a, nil, enemies)
-	if got := hurts(enemies); !slices.Equal(got, []int{20, 10}) {
-		t.Errorf("enemies lost %v, want 20 and 10", got)
+	if got := hurts(enemies); !slices.Equal(got, []int{20, 20}) {
+		t.Errorf("enemies lost %v, want 20 each", got)
 	}
 }

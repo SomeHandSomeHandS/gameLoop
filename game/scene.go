@@ -3,74 +3,66 @@ package game
 // scene is an entity's part in a battle: its attacks, and how it takes the hits. It only
 // shows what already happened, and changes no rules.
 type scene struct {
-	// beats are what the entity does in each exchange of attacks. They all take beatTicks,
-	// so that everyone in the battle stays in step.
-	beats []beat
+	playing bool
 	// tick is how many ticks have been played.
 	tick int
+	// attacks and impacts are what happens to the entity, in order.
+	attacks []attackCue
+	impacts []impactCue
+	// falls is whether the entity falls at the end.
+	falls bool
 	// facing is where the entity looks meanwhile. Afterwards it turns back to
 	// Entity.facing.
 	facing Dir
 	// unseen is the health lost in the battle that the health bar doesn't show yet.
 	unseen int
+	// flinchTicks is how much of a flinch is left to show.
+	flinchTicks int
 	// clinkTicks is how much longer to show that the armor stopped a hit.
 	clinkTicks int
 }
 
-// beat is one exchange of attacks as seen from one entity: first it attacks, then it
-// flinches or falls. It stands still for whatever it doesn't do.
-type beat struct {
-	attack *animation
+// attackCue is an attack by the entity, starting at a tick of the scene.
+type attackCue struct {
+	start  int
+	anim   animation
 	facing Dir
-	// reaction is nil if nothing hurt the entity.
-	reaction *animation
-	// damage is the health lost.
+}
+
+// impactCue is a hit on the entity landing at a tick of the scene.
+type impactCue struct {
+	at int
+	// damage is the health lost. It can be 0 when others hit at the same time.
 	damage int
-	// clink is whether the armor stopped a hit.
+	// clink is whether the armor stopped the hit.
 	clink bool
 }
 
-var (
-	attackTicks = attackAnimations[0].ticks()
-	beatTicks   = attackTicks + hurtAnimation.ticks()
-)
+var attackTicks = attackAnimations[0].ticks()
 
-// beat returns the beat for an exchange, adding the ones up to it if they are missing.
-func (s *scene) beat(exchange int) *beat {
-	for len(s.beats) <= exchange {
-		s.beats = append(s.beats, beat{})
-	}
-	return &s.beats[exchange]
-}
-
-// setScenes shows every exchange of attacks in turn: everyone attacks at the same time, and
-// then those who were hurt flinch. Whoever fell does so in the last one they had a part in.
-// Fights of a later round show at the same time as those of the first.
+// setScenes shows every attack at the time of its step, and lets the target take the hit
+// once the attack is over. Fights of a later round show at the same time as those of the
+// first.
 func setScenes(turn int, strikes []strike) {
 	// What is left from before, if anything, is over.
 	for _, s := range strikes {
 		for _, e := range []*Entity{s.attacker.entity(), s.target} {
-			e.scene = scene{facing: e.facing}
+			e.scene = scene{playing: true, facing: e.facing}
 		}
 	}
 	for _, s := range strikes {
-		e := s.attacker.entity()
-		if b := e.scene.beat(s.exchange); b.attack == nil {
-			b.attack = &attackAnimations[(turn+s.attacker.position+s.exchange)%len(attackAnimations)]
-			b.facing = e.facingTo(s.target)
-		}
-		if s.clink {
-			s.target.scene.beat(s.exchange).clink = true
-		} else if s.hit {
-			b := s.target.scene.beat(s.exchange)
-			b.reaction = &hurtAnimation
-			b.damage += s.damage
-			s.target.scene.unseen += s.damage
-		}
-	}
-	for _, s := range strikes {
-		if e := s.target; e.healthLeft() <= 0 {
-			e.scene.beats[len(e.scene.beats)-1].reaction = &fallAnimation
+		e, start := s.attacker.entity(), s.step*stepTicks
+		number := len(e.scene.attacks)
+		e.scene.attacks = append(e.scene.attacks, attackCue{
+			start:  start,
+			anim:   attackAnimations[(turn+s.attacker.position+number)%len(attackAnimations)],
+			facing: e.facingTo(s.target),
+		})
+		if s.hit {
+			t := &s.target.scene
+			t.impacts = append(t.impacts, impactCue{at: start + attackTicks, damage: s.damage, clink: s.clink})
+			t.unseen += s.damage
+			t.falls = s.target.healthLeft() <= 0
 		}
 	}
 }
@@ -89,36 +81,62 @@ func (e *Entity) facingTo(other *Entity) Dir {
 	return e.facing
 }
 
+// attacking returns the attack that shows now, or nil.
+func (s *scene) attacking() *attackCue {
+	for i := range s.attacks {
+		if a := &s.attacks[i]; a.start <= s.tick && s.tick < a.start+attackTicks {
+			return a
+		}
+	}
+	return nil
+}
+
+// lastCue returns the tick by which all attacks are over and all hits have landed.
+func (s *scene) lastCue() int {
+	last := 0
+	for _, a := range s.attacks {
+		last = max(last, a.start+attackTicks)
+	}
+	for _, i := range s.impacts {
+		last = max(last, i.at)
+	}
+	return last
+}
+
 // playScene advances the scene by one tick, and reports whether there was any left to
-// play. Whoever has fallen stays on the last frame.
+// play. The entity stands still when there is nothing to show. Whoever has fallen stays on
+// the last frame.
 func (e *Entity) playScene() bool {
 	s := &e.scene
 	s.clinkTicks = max(0, s.clinkTicks-1)
-	if len(s.beats) == 0 {
+	if !s.playing {
 		return false
 	}
-	last := len(s.beats) - 1
-	falling := s.beats[last].reaction == &fallAnimation
-	if s.tick >= len(s.beats)*beatTicks && !falling {
-		s.beats = nil
-		return false
-	}
-	// A fall takes longer than its beat, and nothing comes after it.
-	number := min(s.tick/beatTicks, last)
-	b, tick := &s.beats[number], s.tick-number*beatTicks
-	if tick == attackTicks {
-		s.unseen -= b.damage
-		if b.clink {
+	for _, i := range s.impacts {
+		if i.at != s.tick {
+			continue
+		}
+		s.unseen -= i.damage
+		if i.clink {
 			s.clinkTicks = clinkDuration
+		} else {
+			s.flinchTicks = hurtAnimation.ticks()
 		}
 	}
-	switch {
-	case tick < attackTicks && b.attack != nil:
-		s.facing = b.facing
-		e.anim, e.tick = *b.attack, tick
-	case tick >= attackTicks && b.reaction != nil:
-		e.anim, e.tick = *b.reaction, min(tick-attackTicks, b.reaction.ticks()-1)
-	default:
+	last := s.lastCue()
+	if a := s.attacking(); a != nil {
+		// A flinch waits until the attack is over.
+		s.facing = a.facing
+		e.anim, e.tick = a.anim, s.tick-a.start
+	} else if s.falls && s.tick >= last {
+		e.anim, e.tick = fallAnimation, min(s.tick-last, fallAnimation.ticks()-1)
+	} else if s.flinchTicks > 0 {
+		e.anim, e.tick = hurtAnimation, hurtAnimation.ticks()-s.flinchTicks
+		s.flinchTicks--
+	} else if s.tick >= last {
+		s.playing = false
+		return false
+	} else {
 		e.anim, e.tick = idleAnimation, s.tick
 	}
 	s.tick++

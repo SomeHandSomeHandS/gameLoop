@@ -39,9 +39,8 @@ type strike struct {
 	*pairing
 	// target is who was attacked, as the pairing's can change afterwards.
 	target *Entity
-	// exchange is when it happens. Everyone's first attacks in a round of fights are
-	// exchange 0, the second ones are 1, and so on.
-	exchange int
+	// step is when in the combat phase it happens, from 0 up to combatSteps.
+	step int
 	// hit is whether it got through the defense. If not, it does no damage.
 	hit bool
 	// clink is whether it hit, but the armor stopped all of the damage.
@@ -92,16 +91,16 @@ func (f *fight) replaceFallen() {
 	}
 }
 
-// exchange rolls for the attacks of those whose turn it is in this fight. It changes
+// play rolls for the attacks of those whose turn it is in this fight, in one step. It changes
 // nobody, so that fights with the same army can run at the same time.
-func (f *fight) exchange(number int, turns map[*Entity]*pairing, roll roller) []strike {
+func (f *fight) play(step int, turns map[*Entity]*pairing, roll roller) []strike {
 	var strikes []strike
 	for _, p := range f.pairings {
 		attacker := p.attacker.entity()
 		if turns[attacker] != p {
 			continue
 		}
-		s := strike{pairing: p, target: p.target, exchange: number}
+		s := strike{pairing: p, target: p.target, step: step}
 		if roll.hits(attacker.Stats, p.target.Stats) {
 			s.hit, s.damage = true, roll.damage(attacker.Stats, p.target.Stats)
 			s.clink = s.damage == 0
@@ -127,23 +126,22 @@ func nextRound(waiting []*fight) (round, rest []*fight) {
 	return round, rest
 }
 
-// runRound runs the fights at the same time, one exchange of attacks after the other,
-// until nobody has an attack left that they can use. In each exchange, every fight rolls
-// in its own goroutine. Once all are finished, everyone who was hit loses health, in the
-// order of the fights, so whoever falls has still attacked in that exchange. It returns
-// all the attacks, with the damage they really did.
+// runRound runs the fights at the same time, one step of combat after the other. In
+// each step, every fight rolls in its own goroutine. Once all are finished, everyone who
+// was hit loses health, in the order of the fights, so whoever falls has still attacked in
+// that step. It returns all the attacks, with the damage they really did.
 func (b *battle) runRound(round []*fight) []strike {
 	for _, f := range round {
 		f.lock()
 	}
 	var all []strike
-	for number := 0; ; number++ {
+	for step := range combatSteps {
 		for _, f := range round {
 			f.replaceFallen()
 		}
-		turns := b.turns(round)
+		turns := b.turns(round, step)
 		if len(turns) == 0 {
-			return all
+			continue
 		}
 		reports := make([][]strike, len(round))
 		var wg sync.WaitGroup
@@ -151,7 +149,7 @@ func (b *battle) runRound(round []*fight) []strike {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				reports[i] = f.exchange(number, turns, b.roll)
+				reports[i] = f.play(step, turns, b.roll)
 			}()
 		}
 		wg.Wait()
@@ -165,17 +163,20 @@ func (b *battle) runRound(round []*fight) []strike {
 		}
 		all = append(all, strikes...)
 	}
+	return all
 }
 
-// turns picks whom everyone attacks next, out of those they are paired with in the round.
+// turns picks whom everyone attacks in a step, out of those they are paired with in the round.
 // The attacks of a combat phase are for all of someone's fights together, so they take
-// turns between those. Whoever has none left, or nobody left to attack, isn't in it.
-func (b *battle) turns(round []*fight) map[*Entity]*pairing {
+// turns between those. Whoever has no attack in this step, none left at all, or nobody left
+// to attack, isn't in it.
+func (b *battle) turns(round []*fight, step int) map[*Entity]*pairing {
 	turns := map[*Entity]*pairing{}
 	for _, f := range round {
 		for _, p := range f.pairings {
 			e := p.attacker.entity()
-			if e.healthLeft() <= 0 || p.target.healthLeft() <= 0 || b.attacks[e] >= e.AttackSpeed.attacks() {
+			if e.healthLeft() <= 0 || p.target.healthLeft() <= 0 ||
+				!e.AttackSpeed.attacksIn(step) || b.attacks[e] >= e.AttackSpeed.attacks() {
 				continue
 			}
 			if next := turns[e]; next == nil || p.attacks < next.attacks {
