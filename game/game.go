@@ -350,6 +350,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		}
 	}
 
+	drawPositions(screen, g.player.ranks())
+	for _, army := range enemyArmies(g.enemies) {
+		drawPositions(screen, army)
+	}
+
 	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\nTurn: %d\nPhase: %v\n%v", ebiten.ActualTPS(), g.phases.number(), g.phases.current, &g.player.army))
 	// On the first tick the fights haven't happened yet.
 	if g.phases.current == PhaseCombat && !g.phases.starting() && g.battle != nil {
@@ -375,6 +380,18 @@ func drawHealthBar(screen *ebiten.Image, e *Entity, c color.Color) {
 	full := width * float32(e.healthLeft()) / float32(e.Health)
 	vector.FillRect(screen, left, top, width, height, color.RGBA{A: 255}, false)
 	vector.FillRect(screen, left, top, full, height, c, false)
+}
+
+// drawPositions shows everyone's position in an army of more than one, next to their
+// feet.
+func drawPositions(screen *ebiten.Image, army []ranked) {
+	if len(army) < 2 {
+		return
+	}
+	for _, r := range army {
+		x, y := r.entity().drawnFeet()
+		ebitenutil.DebugPrintAt(screen, fmt.Sprint(r.position), int(x)+4, int(y)-12)
+	}
 }
 
 // drawMark underlines an entity, to show whose side it is on.

@@ -9,54 +9,52 @@ import (
 // next round.
 const maxFights = 3
 
-// fight is one army against one enemy that it is next to.
+// fight is one army against one enemy army, however many are in them. A boss is an army
+// of one.
 type fight struct {
-	// side is the army's line in the battle stats, and members is everyone in it.
-	side    *side
-	members []occupant
-	// foe is the enemy's line in the battle stats.
-	foe   *side
-	enemy *Enemy
+	// side and foeSide are the armies' lines in the battle stats.
+	side, foeSide *side
+	// members and foes are everyone in the armies. All of them take part, also those
+	// further back.
+	members, foes []ranked
 }
 
-// report is what the hits in one fight come to, before anyone loses health.
-type report struct {
-	// dealt is the damage to the enemy.
-	dealt int
-	// target is the member that the enemy hits back, and taken is the damage to it.
+// hit is what one hit comes to, before anyone loses health.
+type hit struct {
+	// by is the line in the battle stats that the damage counts for.
+	by     *side
 	target *Entity
-	taken  int
+	damage int
 }
 
-// valid reports whether the enemy is still standing, with someone from the army who is
-// too on a tile next to it.
+// valid reports whether the armies still have someone standing next to an enemy who is
+// standing too.
 func (f *fight) valid() bool {
-	return f.enemy.healthLeft() > 0 && slices.ContainsFunc(f.members, f.reaches)
+	return slices.ContainsFunc(f.members, func(m ranked) bool {
+		return m.standing() && slices.ContainsFunc(f.foes, func(e ranked) bool {
+			return e.standing() && facing(m, e)
+		})
+	})
 }
 
-func (f *fight) reaches(m occupant) bool {
-	return m.entity().healthLeft() > 0 && f.enemy.touches(m.standsOn())
+// run lets everyone hit once, at the opponent for their position. It only reads, so that
+// fights with the same army can run at the same time.
+func (f *fight) run() []hit {
+	return append(volley(f.side, f.members, f.foes), volley(f.foeSide, f.foes, f.members)...)
 }
 
-// run lets each member that reaches the enemy hit it once, while the enemy hits back at
-// the one of them with the least health. It only reads, so that fights with the same
-// army or enemy can run at the same time.
-func (f *fight) run() report {
-	var r report
-	for _, m := range f.members {
-		if !f.reaches(m) {
+// volley returns the hits of one army on the other.
+func volley(by *side, attackers, targets []ranked) []hit {
+	var hits []hit
+	for _, a := range attackers {
+		if !a.standing() {
 			continue
 		}
-		e := m.entity()
-		r.dealt += damage(e.Stats, f.enemy.Stats)
-		if r.target == nil || e.healthLeft() < r.target.healthLeft() {
-			r.target = e
+		if target := opponent(a.position, targets); target != nil {
+			hits = append(hits, hit{by, target, damage(a.entity().Stats, target.Stats)})
 		}
 	}
-	if r.target != nil {
-		r.taken = damage(f.enemy.Stats, r.target.Stats)
-	}
-	return r
+	return hits
 }
 
 // nextRound takes up to maxFights fights that are still valid from the waiting ones, and
@@ -78,7 +76,7 @@ func nextRound(waiting []*fight) (round, rest []*fight) {
 // runRound runs the fights at the same time, each in its own goroutine. Once all are
 // finished, everyone who was hit loses health, in the order of the fights.
 func runRound(round []*fight) {
-	reports := make([]report, len(round))
+	reports := make([][]hit, len(round))
 	var wg sync.WaitGroup
 	for i, f := range round {
 		wg.Add(1)
@@ -88,11 +86,9 @@ func runRound(round []*fight) {
 		}()
 	}
 	wg.Wait()
-	for i, f := range round {
-		r := reports[i]
-		f.side.damage += f.enemy.lose(r.dealt)
-		if r.target != nil {
-			f.foe.damage += r.target.lose(r.taken)
+	for _, hits := range reports {
+		for _, h := range hits {
+			h.by.damage += h.target.lose(h.damage)
 		}
 	}
 }

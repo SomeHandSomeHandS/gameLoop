@@ -20,24 +20,35 @@ func around(p image.Point, n int) []image.Point {
 	return tiles
 }
 
-func TestNewBattle_FindsEachArmyWithEachEnemy(t *testing.T) {
+// loneEnemies returns enemies that each fight alone, even next to each other.
+func loneEnemies(health int, tiles ...image.Point) []*Enemy {
+	enemies := testEnemies(health, tiles...)
+	for _, e := range enemies {
+		e.boss = true
+	}
+	return enemies
+}
+
+func TestNewBattle_FindsEachArmyWithEachEnemyArmy(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
 	member, loner := NewUnit(fighter(5, 0), image.Pt(5, 5)), NewUnit(fighter(5, 0), image.Pt(7, 5))
 	a.Recruit([]*Unit{member})
-	near, both, far := image.Pt(4, 5), image.Pt(6, 5), image.Pt(12, 12)
-	enemies := testEnemies(100, near, both, far)
+	left, right, behind, far := image.Pt(4, 5), image.Pt(6, 5), image.Pt(6, 6), image.Pt(12, 12)
+	enemies := testEnemies(100, left, right, behind, far)
 
 	b := newBattle(1, a, []*Unit{member, loner}, enemies)
 	want := []struct {
-		side  *side
-		enemy *Enemy
-	}{{&b.army, enemies[0]}, {&b.army, enemies[1]}, {&b.unrecruited, enemies[1]}}
+		side          *side
+		members, foes int
+		enemy         *Enemy
+	}{{&b.army, 2, 1, enemies[0]}, {&b.army, 2, 2, enemies[1]}, {&b.unrecruited, 1, 2, enemies[1]}}
 	if len(b.waiting) != len(want) {
 		t.Fatalf("got %d fights, want %d", len(b.waiting), len(want))
 	}
 	for i, w := range want {
-		if f := b.waiting[i]; f.side != w.side || f.enemy != w.enemy {
-			t.Errorf("fight %d is %s against the enemy on %v", i, f.side.name, f.enemy.on)
+		f := b.waiting[i]
+		if f.side != w.side || len(f.members) != w.members || len(f.foes) != w.foes || f.foes[0].entity() != &w.enemy.Entity {
+			t.Errorf("fight %d is %s with %d against %d", i, f.side.name, len(f.members), len(f.foes))
 		}
 	}
 	for _, e := range enemies {
@@ -52,7 +63,7 @@ func TestBattle_RunsUpToThreeFightsAtOnce(t *testing.T) {
 		a := adventurerOn(image.Pt(5, 5))
 		a.Entity.Stats = fighter(10, 0).Stats
 		a.Health = 100
-		enemies := testEnemies(100, around(image.Pt(5, 5), fights)...)
+		enemies := loneEnemies(100, around(image.Pt(5, 5), fights)...)
 		_, b := fightNow(a, nil, enemies)
 		if len(b.fought) != fights || b.rounds != rounds || len(b.waiting) != 0 {
 			t.Errorf("%d fights: %d fought in %d rounds, want %d rounds", fights, len(b.fought), b.rounds, rounds)
@@ -67,7 +78,7 @@ func TestBattle_RunsUpToThreeFightsAtOnce(t *testing.T) {
 
 func TestNextRound_PicksAgainFromValidFights(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
-	enemies := testEnemies(100, around(image.Pt(5, 5), 6)...)
+	enemies := loneEnemies(100, around(image.Pt(5, 5), 6)...)
 	b := newBattle(1, a, nil, enemies)
 
 	round, rest := nextRound(b.waiting)
@@ -87,30 +98,9 @@ func TestBattle_SkipsFightsWithDefeatedEnemies(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(50, 0).Stats
 	loner := NewUnit(fighter(50, 0), image.Pt(5, 5))
-	left, b := fightNow(a, []*Unit{loner}, testEnemies(30, around(image.Pt(5, 5), 3)...))
+	left, b := fightNow(a, []*Unit{loner}, loneEnemies(30, around(image.Pt(5, 5), 3)...))
 	if len(left) != 0 || len(b.fought) != 3 || b.rounds != 1 || b.unrecruited.damage != 0 {
 		t.Fatalf("got %d enemies left after %d fights in %d rounds", len(left), len(b.fought), b.rounds)
-	}
-}
-
-func TestBattle_EnemyHitsBackAtTheWeakestInReach(t *testing.T) {
-	a := adventurerOn(image.Pt(5, 5))
-	near, weak, far := NewUnit(testEntity, image.Pt(5, 5)), NewUnit(testEntity, image.Pt(5, 5)), NewUnit(testEntity, image.Pt(9, 9))
-	a.Health, near.Health, weak.Health, far.Health = 100, 60, 50, 10
-	for _, u := range []*Unit{near, weak, far} {
-		u.leader = a
-	}
-	weak.Armor = 2
-	enemies := testEnemies(1, image.Pt(6, 5))
-	enemies[0].Strength = 22
-
-	// It falls in this fight, but the hits land at the same time.
-	left, b := fightNow(a, []*Unit{near, weak, far}, enemies)
-	if len(left) != 0 || a.hurt != 0 || near.hurt != 0 || far.hurt != 0 || weak.hurt != 20 {
-		t.Errorf("lost health: adventurer %d, near %d, far %d, weak %d; want 20 for the weak one", a.hurt, near.hurt, far.hurt, weak.hurt)
-	}
-	if b.enemies.damage != 20 {
-		t.Errorf("enemies did %d damage, want 20", b.enemies.damage)
 	}
 }
 
@@ -118,7 +108,7 @@ func TestBattle_FallenDontFightInTheNextRound(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(10, 0).Stats
 	a.Health = 3
-	_, b := fightNow(a, nil, testEnemies(100, around(image.Pt(5, 5), 4)...))
+	_, b := fightNow(a, nil, loneEnemies(100, around(image.Pt(5, 5), 4)...))
 	if a.healthLeft() != 0 || len(b.fought) != 3 {
 		t.Fatalf("adventurer has %d health left after %d fights, want none after 3", a.healthLeft(), len(b.fought))
 	}
@@ -131,6 +121,10 @@ func TestTurn_FallenUnitsLeaveTheMap(t *testing.T) {
 	u.from = g.enemies[0].on.Add(image.Pt(1, 0))
 	u.to, u.Health, u.leader = u.from, 1, g.player
 	g.player.army = Army{units: []*Unit{u}, command: CommandStop}
+	// The second enemy in an army hits the unit, which has position 2.
+	second := g.enemies[1]
+	second.on = g.enemies[0].on.Add(image.Pt(0, 1))
+	second.beside = second.on
 	units, members := len(g.units), len(g.crowd.members)
 
 	playUntil(t, g, PhaseSecond)

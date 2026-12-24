@@ -24,11 +24,11 @@ func TestFight_BattleStats(t *testing.T) {
 	other := testEnemies(30, image.Pt(0, 0))[0]
 	_, b := fightNow(a, []*Unit{member, far, loner}, []*Enemy{boss, other})
 
-	// The boss hits the member back for 1. The far unit is in the army's health, but didn't reach anyone.
+	// The boss hits the member back for 1. The far unit hits too, as the whole army fights.
 	for _, tt := range []struct{ got, want side }{
-		{b.army, side{name: "Hero's army", count: 3, damage: 15, health: 179, fullHealth: 200}},
+		{b.army, side{name: "Hero's army", count: 3, damage: 20, health: 179, fullHealth: 200}},
 		{b.unrecruited, side{name: "Unrecruited", count: 1, health: 50, fullHealth: 50}},
-		{b.boss, side{name: "Red Knight", count: 1, damage: 1, health: 35, fullHealth: 50}},
+		{b.boss, side{name: "Red Knight", count: 1, damage: 1, health: 30, fullHealth: 50}},
 		{b.enemies, side{name: "Enemies", count: 1, health: 30, fullHealth: 30}},
 	} {
 		if tt.got != tt.want {

@@ -27,6 +27,21 @@ func NewEnemies(entity Entity, tiles []image.Point) []*Enemy {
 	return enemies
 }
 
+// enemyArmies splits the enemies into armies of those who stand together. A boss is
+// always alone.
+func enemyArmies(enemies []*Enemy) [][]ranked {
+	var others []*Enemy
+	var armies [][]ranked
+	for _, e := range enemies {
+		if e.boss {
+			armies = append(armies, rank([]*Enemy{e}))
+		} else {
+			others = append(others, e)
+		}
+	}
+	return append(armies, armiesOf(others)...)
+}
+
 // NewBoss places a boss, which is wide enough to hold two tiles: the given one and
 // the one to its right. It stands in the middle of the two.
 func NewBoss(entity Entity, tile image.Point) *Enemy {

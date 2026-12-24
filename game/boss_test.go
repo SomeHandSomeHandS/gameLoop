@@ -82,9 +82,9 @@ func TestBoss_WavesFightUntilHeIsDefeated(t *testing.T) {
 		}
 		playUntil(t, g, PhaseStart)
 	}
-	// Both path tiles in front of him fill up, with no jam in the queue.
-	if want := 6 * damage(g.units[0].Stats, g.boss.Stats); most != want {
-		t.Errorf("he lost at most %d in a turn, want %d from six units", most, want)
+	// Everyone in the queue in front of him hits, with no jam that leaves a gap in it.
+	if want := mostUnits(g) * damage(g.units[0].Stats, g.boss.Stats); most != want {
+		t.Errorf("he lost at most %d in a turn, want %d from all units", most, want)
 	}
 
 	// With him gone, no more units come, and the others go on to the door.
