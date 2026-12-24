@@ -5,6 +5,10 @@ import (
 	"slices"
 )
 
+// friendlyCap limits how many friendly entities can be on the map at once: the
+// counts of their sizes together can't be more than this.
+const friendlyCap = 20
+
 // Crowd is everyone on the map. It limits how many entities can be on a tile at
 // once: their sizes together can't take up more than the tile's capacity.
 type Crowd struct {
@@ -38,6 +42,24 @@ func NewCrowd(board *Board, adventurer *Adventurer, units []*Unit) *Crowd {
 func (c *Crowd) addUnit(u *Unit) {
 	c.members = append(c.members, u)
 	u.crowd = c
+}
+
+// friendlyCount returns what the adventurer and all the units, recruited or not,
+// count together toward friendlyCap.
+func (c *Crowd) friendlyCount() int {
+	total := 0
+	for _, m := range c.members {
+		if _, ok := m.(*Enemy); !ok {
+			total += m.entity().Size.count()
+		}
+	}
+	return total
+}
+
+// canAdd reports whether one more friendly entity of this size stays within
+// friendlyCap.
+func (c *Crowd) canAdd(s Size) bool {
+	return c.friendlyCount()+s.count() <= friendlyCap
 }
 
 // addEnemies puts enemies in the crowd too.

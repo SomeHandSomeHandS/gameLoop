@@ -112,10 +112,15 @@ func NewGame() (*Game, error) {
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
 	g.ground = NewGround(g.levels.current)
-	g.units = NewUnits(g.entities.units[startUnit], g.levels.current.Starts)
 	g.player.army = Army{}
 	g.phases = PhaseLoop{}
-	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
+	g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
+	g.units = nil
+	for _, u := range NewUnits(g.entities.units[startUnit], g.levels.current.Starts) {
+		if g.crowd.canAdd(u.Size) {
+			g.addUnit(u)
+		}
+	}
 	g.enemies = NewEnemies(g.entities.enemies[levelEnemy], g.levels.current.Enemies)
 	g.boss = nil
 	if tile := g.levels.current.Boss; tile != nil {
@@ -145,13 +150,19 @@ func (g *Game) aimRoute() {
 	g.route.SetEnds(ends)
 }
 
-// sendWave puts a new unit on every start point that has room for it.
+// addUnit puts one more unit on the map.
+func (g *Game) addUnit(u *Unit) {
+	g.crowd.addUnit(u)
+	g.units = append(g.units, u)
+}
+
+// sendWave puts a new unit on every start point that has room for it, as long as
+// friendlyCap allows.
 func (g *Game) sendWave() {
 	for _, u := range NewUnits(g.entities.units[startUnit], g.levels.current.Starts) {
 		u.crowd = g.crowd
-		if u.fits(u.to) {
-			g.crowd.addUnit(u)
-			g.units = append(g.units, u)
+		if g.crowd.canAdd(u.Size) && u.fits(u.to) {
+			g.addUnit(u)
 		}
 	}
 }
