@@ -56,6 +56,8 @@ type PhaseLoop struct {
 	current Phase
 	// tick is how many ticks of the current phase have passed.
 	tick int
+	// turn is how many times the loop has been through all the phases.
+	turn int
 }
 
 // starting reports whether this is the first tick of the current phase.
@@ -74,5 +76,8 @@ func (l *PhaseLoop) Update() {
 	l.tick++
 	if l.tick >= phases[l.current].ticks {
 		l.current, l.tick = l.current.next(), 0
+		if l.current == PhaseStart {
+			l.turn++
+		}
 	}
 }

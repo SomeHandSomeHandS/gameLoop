@@ -35,7 +35,7 @@ func TestFight_OnlyAdjacentTiles(t *testing.T) {
 		for y := 3; y <= 7; y++ {
 			p := image.Pt(x, y)
 			enemies := testEnemies(10, p)
-			fight(a, enemies)
+			fight(a, nil, enemies)
 			want := 0
 			if p != middle && p.In(image.Rect(4, 4, 7, 7)) {
 				want = 3
@@ -47,29 +47,29 @@ func TestFight_OnlyAdjacentTiles(t *testing.T) {
 	}
 }
 
-func TestFight_WholeArmyButNobodyElse(t *testing.T) {
+func TestFight_EveryUnit(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(1, 0).Stats
 	left, right := NewUnit(fighter(10, 0), image.Pt(7, 5)), NewUnit(fighter(100, 0), image.Pt(7, 5))
 	a.Recruit([]*Unit{left, right})
 	// This one is next to the enemy too, but in no army.
-	NewUnit(fighter(1000, 0), image.Pt(6, 4))
+	loner := NewUnit(fighter(1000, 0), image.Pt(6, 4))
 
-	enemies := fight(a, testEnemies(500, image.Pt(6, 5)))
-	if len(enemies) != 1 || enemies[0].hurt != 111 {
-		t.Fatalf("enemy lost %d, want 111", enemies[0].hurt)
+	enemies := fight(a, []*Unit{left, right, loner}, testEnemies(5000, image.Pt(6, 5)))
+	if len(enemies) != 1 || enemies[0].hurt != 1111 {
+		t.Fatalf("enemy lost %d, want 1111", enemies[0].hurt)
 	}
 }
 
 func TestFight_HitsWeakestAndMovesOn(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(10, 0).Stats
-	a.Recruit([]*Unit{NewUnit(fighter(10, 0), image.Pt(5, 5))})
+	units := []*Unit{NewUnit(fighter(10, 0), image.Pt(5, 5))}
 	enemies := testEnemies(30, image.Pt(4, 5), image.Pt(6, 5))
 	enemies[1].hurt = 20
 
 	// The first hit defeats the weaker one, so the second goes to the other.
-	left := fight(a, enemies)
+	left := fight(a, units, enemies)
 	if len(left) != 1 || left[0] != enemies[0] || left[0].hurt != 10 {
 		t.Fatalf("got %d enemies left, the first lost %d", len(left), enemies[0].hurt)
 	}
