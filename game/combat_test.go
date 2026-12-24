@@ -55,7 +55,7 @@ func TestFight_EveryUnit(t *testing.T) {
 	// This one is next to the enemy too, but in no army.
 	loner := NewUnit(fighter(1000, 0), image.Pt(6, 4))
 
-	enemies := fight(a, []*Unit{left, right, loner}, testEnemies(5000, image.Pt(6, 5)))
+	enemies, _ := fight(a, []*Unit{left, right, loner}, testEnemies(5000, image.Pt(6, 5)))
 	if len(enemies) != 1 || enemies[0].hurt != 1111 {
 		t.Fatalf("enemy lost %d, want 1111", enemies[0].hurt)
 	}
@@ -69,7 +69,7 @@ func TestFight_HitsWeakestAndMovesOn(t *testing.T) {
 	enemies[1].hurt = 20
 
 	// The first hit defeats the weaker one, so the second goes to the other.
-	left := fight(a, units, enemies)
+	left, _ := fight(a, units, enemies)
 	if len(left) != 1 || left[0] != enemies[0] || left[0].hurt != 10 {
 		t.Fatalf("got %d enemies left, the first lost %d", len(left), enemies[0].hurt)
 	}

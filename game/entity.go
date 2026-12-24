@@ -20,7 +20,7 @@ const (
 	playerAdventurer = "Hero"
 	startUnit        = "Walker"
 	levelEnemy       = "Dummy"
-	levelBoss        = "Boss"
+	levelBoss        = "Red Knight"
 )
 
 // Size is how big an entity is.

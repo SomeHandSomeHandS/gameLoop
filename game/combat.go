@@ -13,6 +13,8 @@ type Enemy struct {
 	on image.Point
 	// beside is the second tile that a Boss holds. For others it is the same as on.
 	beside image.Point
+	// boss sets a Boss apart from other enemies.
+	boss bool
 }
 
 // NewEnemies places one enemy on each tile, all of the same kind.
@@ -30,7 +32,7 @@ func NewEnemies(entity Entity, tiles []image.Point) []*Enemy {
 func NewBoss(entity Entity, tile image.Point) *Enemy {
 	left, right := bossTiles(tile)
 	x, y := unitPosition(left)
-	return &Enemy{Entity: entity.placedAt(x+tileSize/2, y), on: left, beside: right}
+	return &Enemy{Entity: entity.placedAt(x+tileSize/2, y), on: left, beside: right, boss: true}
 }
 
 // bossTiles returns the two tiles that a boss placed on tile holds.
@@ -63,10 +65,15 @@ func damage(attacker, target Stats) int {
 }
 
 // fight lets the adventurer and each unit, recruited or not, hit one enemy on a tile
-// next to theirs, and returns the enemies that are left. Of several enemies in reach, it
-// hits the one with the least health.
-func fight(a *Adventurer, units []*Unit, enemies []*Enemy) []*Enemy {
-	hit := func(attacker occupant) {
+// next to theirs, and returns the enemies that are left and the stats of the battle. Of
+// several enemies in reach, it hits the one with the least health.
+func fight(a *Adventurer, units []*Unit, enemies []*Enemy) ([]*Enemy, *battle) {
+	b := &battle{
+		army:        side{name: a.Name + "'s army"},
+		unrecruited: side{name: "Unrecruited"},
+		enemies:     side{name: "Enemies"},
+	}
+	hit := func(attacker occupant, s *side) {
 		var target *Enemy
 		for _, e := range enemies {
 			if e.healthLeft() > 0 && e.touches(attacker.standsOn()) &&
@@ -75,16 +82,33 @@ func fight(a *Adventurer, units []*Unit, enemies []*Enemy) []*Enemy {
 			}
 		}
 		if target != nil {
-			target.hurt += damage(attacker.entity().Stats, target.Stats)
+			// A hit can't take more health than there is.
+			taken := min(damage(attacker.entity().Stats, target.Stats), target.healthLeft())
+			target.hurt += taken
+			s.damage += taken
+		}
+		s.add(attacker.entity())
+	}
+	hit(a, &b.army)
+	for _, u := range units {
+		if u.leader == nil {
+			hit(u, &b.unrecruited)
+		} else {
+			hit(u, &b.army)
 		}
 	}
-	hit(a)
-	for _, u := range units {
-		hit(u)
+	for _, e := range enemies {
+		if e.boss {
+			b.boss.name = e.Name
+			b.boss.add(&e.Entity)
+		} else {
+			b.enemies.add(&e.Entity)
+		}
 	}
-	return slices.DeleteFunc(slices.Clone(enemies), func(e *Enemy) bool {
+	left := slices.DeleteFunc(slices.Clone(enemies), func(e *Enemy) bool {
 		return e.healthLeft() <= 0
 	})
+	return left, b
 }
 
 // adjacent reports whether two tiles touch, at a side or a corner.

@@ -48,7 +48,7 @@ begins with the first press and starts over when the map changes.
 | Start | 5 | Nothing yet |
 | Standby | 180 | Recruit units and command the army |
 | Main | 120 | The adventurer and all units move |
-| Combat | 5 | The adventurer and all units hit enemies next to them |
+| Combat | 120 | The adventurer and all units hit enemies next to them, and the battle stats show |
 | Second | 5 | Nothing yet |
 | End | 5 | Nothing yet |
 
@@ -70,12 +70,26 @@ A hit takes `strength + attack` of the attacker minus `armor + defense` of the e
 from its health, but at least 1. The rule is `damage` in `game/combat.go`. An enemy
 without health is gone.
 
+The hits land at the start of the phase, and the rest of it shows the battle stats, if
+there was an enemy on the map:
+
+| Line | Who it adds up |
+| --- | --- |
+| `Hero's army` | The adventurer and the units it has recruited, near the enemy or not |
+| `Unrecruited` | The units that nobody has recruited |
+| `Red Knight` | The boss |
+| `Enemies` | All other enemies |
+
+`Damage` is the health that the group took from its targets in this battle, and
+`HP left` is what the group has left after it, out of its full health. A line is left out
+when nobody is in it. The stats are in `game/battle.go`.
+
 Enemies have a red line and a health bar. They stand still and don't hit back yet, and
 nobody can walk onto their tile.
 
 ### The boss
 
-A very large red knight guards the door on the house map. He is an enemy like the
+The Red Knight, who is very large, guards the door on the house map. He is an enemy like the
 others, but holds two tiles side by side. Units heading for an end point that an enemy
 holds go to the path tiles next to that enemy instead, and fight from there.
 
@@ -200,7 +214,7 @@ march, units on the grass return to the path first.
 
 `entities.json` lists the kinds of entity, under `adventurers`, `armyUnits` and
 `enemies`. You play the adventurer named `Hero`, every start point gets the unit named
-`Walker`, every enemy is the one named `Dummy`, and the boss is the one named `Boss`;
+`Walker`, every enemy is the one named `Dummy`, and the boss is the one named `Red Knight`;
 the names are set in `game/entity.go`.
 
 | Field | Meaning |

@@ -40,6 +40,8 @@ type Game struct {
 
 	// phases runs only while playing, and starts over on every map.
 	phases PhaseLoop
+	// battle is the stats of this turn's combat phase, or nil if there was no enemy.
+	battle *battle
 
 	mode          Mode
 	gameOverCount int
@@ -250,11 +252,13 @@ func (g *Game) playTick(o Orders) {
 	}
 	// There is one round of hits in each combat phase, however long it is.
 	if g.phases.current == PhaseCombat && g.phases.starting() {
-		before := len(g.enemies)
-		g.enemies = fight(g.player, g.units, g.enemies)
-		if len(g.enemies) < before {
-			g.crowd.removeDefeated()
-			g.aimRoute()
+		g.battle = nil
+		if before := len(g.enemies); before > 0 {
+			g.enemies, g.battle = fight(g.player, g.units, g.enemies)
+			if len(g.enemies) < before {
+				g.crowd.removeDefeated()
+				g.aimRoute()
+			}
 		}
 	}
 	g.crowd.arrange()
@@ -308,6 +312,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 
 	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\nPhase: %v\n%v", ebiten.ActualTPS(), g.phases.current, &g.player.army))
+	if g.phases.current == PhaseCombat && g.battle != nil {
+		g.battle.draw(screen)
+	}
 }
 
 var (
