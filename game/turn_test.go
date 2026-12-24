@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"image"
 	"testing"
 )
@@ -157,66 +156,93 @@ func TestTurn_NewMapStartsOver(t *testing.T) {
 	}
 }
 
-func TestTurn_ArmyCatchesUpBeforeFights(t *testing.T) {
+// followGame returns a game on the first map with no enemies, with the adventurer on tile
+// at and an army on the other tiles.
+func followGame(t *testing.T, command Command, at image.Point, tiles ...image.Point) *Game {
 	g := newTestGame(t)
-	// late is how many ticks into the main phase the adventurer sets off.
-	for _, late := range []int{0, 60, phases[PhaseMain].ticks - 20} {
-		for _, command := range []Command{CommandFollowBehind, CommandFollowInFront} {
-			t.Run(fmt.Sprintf("%v after %d ticks", command, late), func(t *testing.T) {
-				g.startLevel()
-				g.enemies = nil
-				g.units = armyOn(1, image.Pt(3, 12), image.Pt(2, 12), image.Pt(1, 12))
-				g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
-				g.player.x, g.player.y = unitPosition(image.Pt(5, 12))
-				for _, u := range g.units {
-					u.leader = g.player
-				}
-				g.player.army = Army{units: g.units, command: command}
+	g.enemies = nil
+	g.units = armyOn(1, tiles...)
+	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
+	g.player.x, g.player.y = unitPosition(at)
+	for _, u := range g.units {
+		u.leader = g.player
+	}
+	g.player.army = Army{units: g.units, command: command}
+	return g
+}
 
-				// Turning around takes the army the furthest.
-				for turn, dir := range []Dir{DirRight, DirLeft, DirRight} {
-					playUntil(t, g, PhaseMain)
-					for g.phases.current == PhaseMain {
-						g.playTick(Orders{dir: dir, walking: phases[PhaseMain].ticks-g.phases.ticksLeft() >= late})
-					}
-					side := dirSteps[dir]
-					if command == CommandFollowBehind {
-						side = side.Mul(-1)
-					}
-					for i, u := range g.units {
-						if want := g.player.tile().Add(side.Mul(i + 1)); u.from != want || u.to != want {
-							t.Errorf("turn %d: unit %d is on %v, want %v", turn, i, u.to, want)
-						}
-					}
+func TestTurn_ArmyStaysWithinItsSpeed(t *testing.T) {
+	// Following or marching, a unit with speed 1 moves at most 2 tiles in a turn.
+	for command := CommandFollowBehind; command <= CommandMarch; command++ {
+		t.Run(command.String(), func(t *testing.T) {
+			g := followGame(t, command, image.Pt(9, 12), image.Pt(0, 12))
+			u := g.units[0]
+			for range 4 {
+				playUntil(t, g, PhaseMain)
+				from := u.to
+				playUntil(t, g, PhaseCombat)
+				moved := NewGround(g.levels.current).To(from).stepsFrom(u.to)
+				if want := int(tilesPerTurn(u.Speed)); moved > want || command != CommandStop && moved != want {
+					t.Errorf("moved %d tiles from %v to %v, want %d", moved, from, u.to, want)
 				}
-			})
+			}
+		})
+	}
+}
+
+func TestTurn_CatchesUpOverMoreTurns(t *testing.T) {
+	g := followGame(t, CommandFollowBehind, image.Pt(9, 12), image.Pt(3, 12))
+	u := g.units[0]
+	for _, want := range []int{5, 7, 8, 8} {
+		playUntil(t, g, PhaseMain)
+		playUntil(t, g, PhaseCombat)
+		if u.to != image.Pt(want, 12) {
+			t.Fatalf("unit is on %v, want x=%d", u.to, want)
 		}
 	}
 }
 
-func TestTurn_WaitsForTheArmyOnlySoLong(t *testing.T) {
-	g := newTestGame(t)
-	playUntil(t, g, PhaseStandby)
-	g.player.x, g.player.y = g.units[0].x, g.units[0].y
-	g.playTick(Orders{recruit: true})
-	playUntil(t, g, PhaseMain)
-	x := 0.0
-	for ticks := 0; g.phases.current == PhaseMain; ticks++ {
-		if ticks > phases[PhaseMain].ticks+maxOvertime+2*ticksPerTile {
-			t.Fatal("the main phase doesn't end")
+func TestTurn_ReturnsToPathIfItCantCatchUp(t *testing.T) {
+	g := followGame(t, CommandFollowBehind, image.Pt(5, 11), image.Pt(5, 12))
+	path := g.levels.current.board.SpritePath
+	u := g.units[0]
+	grass := image.Pt(-1, -1)
+	// Find a place on the grass more than two tiles from the path, and one next to it.
+	for i := range tilesPerLayer {
+		p := tileAt(i)
+		if steps := g.route.joining(g.ground).stepsFrom(p); steps >= 4 && g.levels.current.board.Traversable(p) {
+			grass = p
 		}
-		if ticks == phases[PhaseMain].ticks {
-			x = g.player.x
-		}
-		// Keep the unit from ever arriving.
-		u := g.units[0]
-		if g.overtime > 0 && g.overtime < maxOvertime {
-			u.from, u.to = image.Pt(0, 12), image.Pt(0, 12)
-			u.x, u.y = unitPosition(u.to)
-		}
-		g.playTick(Orders{dir: DirRight, walking: true})
 	}
-	if x != 0 && g.player.x != x {
-		t.Error("the adventurer walked on while waiting for the army")
+	if !onMap(grass) {
+		t.Skip("the map has no grass that far from the path")
+	}
+	g.player.x, g.player.y = unitPosition(grass)
+	for turn := range 8 {
+		playUntil(t, g, PhaseMain)
+		playUntil(t, g, PhaseCombat)
+		if !path(u.to) || u.from != u.to {
+			t.Fatalf("turn %d: unit stopped on %v, off the path", turn, u.to)
+		}
+	}
+
+	// On the grass itself, it goes back to the path as soon as it can.
+	next := grass
+	for !path(next) {
+		dir, ok := g.route.joining(g.ground).Next(next, DirRight)
+		if !ok {
+			t.Fatal("no way back to the path")
+		}
+		next = next.Add(dirSteps[dir])
+		if !path(next) {
+			u.from, u.to = next, next
+		}
+	}
+	u.x, u.y = unitPosition(u.to)
+	g.player.x, g.player.y = unitPosition(image.Pt(0, 0))
+	playUntil(t, g, PhaseMain)
+	playUntil(t, g, PhaseCombat)
+	if !path(u.to) {
+		t.Errorf("unit stayed on the grass at %v", u.to)
 	}
 }

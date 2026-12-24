@@ -61,10 +61,11 @@ whole tiles, but at least 1. An army counts with the speed of its slowest unit. 
 is `tilesPerSpeed` in `game/phase.go`. Units always end the phase on a whole tile, so
 they don't set off when there is too little time left to get to the next one.
 
-Units that follow the adventurer have no such limit, so that the army is caught up before
-the game looks for fights. If they are still on their way when the time is up, the main
-phase goes on until they are in line, while the adventurer stands still. It waits at most
-`maxOvertime` ticks, set in `game/game.go`. Units told to stop or march don't hold it up.
+A unit that follows the adventurer but can't get to its place in line with the tiles and
+time it has left goes as close as it can on the sprite path, and stops there. If it is on
+the grass, it returns to the path. In the next main phase it tries again. The same limit
+goes for an army that marches: units off the path return to it first, as far as their
+speed lets them.
 
 ### Combat
 

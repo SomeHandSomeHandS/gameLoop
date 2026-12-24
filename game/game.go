@@ -45,10 +45,6 @@ type Game struct {
 	// is nil if there was no enemy.
 	battle *battle
 
-	// overtime is how many ticks the main phase has gone on for the army to catch up, and
-	// stillTicks is for how many of the latest ones nobody in it moved.
-	overtime, stillTicks int
-
 	mode          Mode
 	gameOverCount int
 
@@ -125,7 +121,6 @@ func (g *Game) startLevel() {
 	g.player.army = Army{}
 	g.phases = PhaseLoop{}
 	g.battle = nil
-	g.overtime, g.stillTicks = 0, 0
 	g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
 	g.units = nil
 	for _, u := range NewUnits(g.entities.units[startUnit], g.levels.current.Starts) {
@@ -272,11 +267,6 @@ func (g *Game) playTick(o Orders) {
 	if g.phases.current == PhaseMain {
 		g.move(o)
 		if g.phases.ticksLeft() == 1 {
-			if g.catchingUp() {
-				g.crowd.arrange()
-				return
-			}
-			g.overtime, g.stillTicks = 0, 0
 			g.battle = nil
 			if len(g.enemies) > 0 {
 				g.battle = newBattle(g.phases.number(), g.player, g.units, g.enemies)
@@ -328,29 +318,8 @@ func (g *Game) retry() {
 	g.mode = ModeGame
 }
 
-// maxOvertime is the most ticks that the main phase waits for the army. Crossing the
-// whole map takes less.
-const maxOvertime = 300
-
-// catchingUp reports whether the main phase has to wait for units that follow the
-// adventurer. They are done once none of them has moved for two ticks, as the first
-// one to stop can still make room for another.
-func (g *Game) catchingUp() bool {
-	if !g.player.army.following() {
-		return false
-	}
-	g.overtime++
-	if slices.ContainsFunc(g.player.army.units, func(u *Unit) bool { return u.moving }) {
-		g.stillTicks = 0
-	} else {
-		g.stillTicks++
-	}
-	return g.stillTicks < 2
-}
-
 // move plays one tick of the main phase, in which everyone can move as many
-// tiles as their speed allows. Units that follow the adventurer can go on until they
-// have caught up.
+// tiles as their speed allows.
 func (g *Game) move(o Orders) {
 	if g.phases.starting() {
 		g.player.tilesLeft = tilesPerTurn(g.player.Speed)
@@ -363,21 +332,12 @@ func (g *Game) move(o Orders) {
 		}
 	}
 	for _, u := range g.units {
-		if u.leader != nil && u.leader.army.following() {
-			u.tilesLeft = math.Inf(1)
-			if g.overtime > maxOvertime {
-				u.tilesLeft = 0
-			}
-			continue
-		}
-		if float64(g.phases.ticksLeft())*u.pace() < tileSize {
-			// It wouldn't reach another tile before the phase ends.
-			u.tilesLeft = 0
-		}
+		// It can't start on more tiles than there is time for.
+		inTime := math.Floor(float64(g.phases.ticksLeft()) * u.pace() / tileSize)
+		u.tilesLeft = min(u.tilesLeft, inTime)
 	}
 
-	// The adventurer's own time is up when the phase only waits for the army.
-	g.player.Walk(o.dir, o.walking && g.overtime == 0)
+	g.player.Walk(o.dir, o.walking)
 	g.player.LeadArmy(g.route, g.ground)
 	for _, u := range g.units {
 		if u.leader == nil {
