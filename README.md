@@ -90,13 +90,15 @@ in the adventurer's army and in enemy armies. The adventurer is 1, followed by i
 in the order they were recruited. Enemies go by their order in the map file. When someone
 falls, the ones behind move up after the battle.
 
-In each fight, everyone hits once, at the opponent with the same position. If there is
-none, because their army is bigger or that opponent has fallen, they hit the closest
-position, and the higher one of two that are equally close. So with 5 against 3, positions
+Only those take part who have made it to a tile next to the other army by the end of the
+main phase. Everyone further back sits the fight out: they don't hit, and nobody hits them.
+
+In each fight, everyone who takes part hits once, at the opponent with the same position. If
+that one isn't in the fight or has fallen, or their army is bigger, they hit the closest
+position, and the higher one of two that are equally close. So with all of 5 against 3, positions
 3, 4 and 5 all hit position 3, and nobody hits 4 and 5. The rules are in `game/ranks.go`.
 
-The whole army takes part, also those further back or left behind somewhere. Whoever is in an army
-that is in two fights hits in both. Hits in fights that run together land at the same
+Whoever is next to two enemy armies is in two fights and hits in both. Hits in fights that run together land at the same
 time, so even someone who falls hits back.
 
 A hit takes `strength + attack` of the attacker minus `armor + defense` of the target

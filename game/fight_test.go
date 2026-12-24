@@ -121,10 +121,6 @@ func TestTurn_FallenUnitsLeaveTheMap(t *testing.T) {
 	u.from = g.enemies[0].on.Add(image.Pt(1, 0))
 	u.to, u.Health, u.leader = u.from, 1, g.player
 	g.player.army = Army{units: []*Unit{u}, command: CommandStop}
-	// The second enemy in an army hits the unit, which has position 2.
-	second := g.enemies[1]
-	second.on = g.enemies[0].on.Add(image.Pt(0, 1))
-	second.beside = second.on
 	units, members := len(g.units), len(g.crowd.members)
 
 	playUntil(t, g, PhaseSecond)

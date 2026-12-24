@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -52,10 +53,22 @@ func newBattle(turn int, a *Adventurer, units []*Unit, enemies []*Enemy) *battle
 	return b
 }
 
-// findFights puts every valid fight between one army and the enemy armies in line.
+// findFights puts every valid fight between one army and the enemy armies in line. Only
+// those who made it to a tile next to the other army take part, at the position they have
+// in their own.
 func (b *battle) findFights(s *side, army []ranked, foes [][]ranked) {
 	for _, foe := range foes {
-		f := &fight{side: s, members: army, foeSide: b.foeSide(foe[0].occupant.(*Enemy)), foes: foe}
+		f := &fight{side: s, foeSide: b.foeSide(foe[0].occupant.(*Enemy))}
+		for _, m := range army {
+			if slices.ContainsFunc(foe, func(e ranked) bool { return facing(m, e) }) {
+				f.members = append(f.members, m)
+			}
+		}
+		for _, e := range foe {
+			if slices.ContainsFunc(army, func(m ranked) bool { return facing(m, e) }) {
+				f.foes = append(f.foes, e)
+			}
+		}
 		if f.valid() {
 			b.waiting = append(b.waiting, f)
 		}

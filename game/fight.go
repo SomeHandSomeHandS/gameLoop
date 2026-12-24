@@ -14,8 +14,8 @@ const maxFights = 3
 type fight struct {
 	// side and foeSide are the armies' lines in the battle stats.
 	side, foeSide *side
-	// members and foes are everyone in the armies. All of them take part, also those
-	// further back.
+	// members and foes are those who take part: everyone in the armies who stood next to
+	// someone of the other one when the fight was found.
 	members, foes []ranked
 }
 
