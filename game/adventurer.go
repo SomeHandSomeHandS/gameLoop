@@ -51,6 +51,10 @@ func (a *Adventurer) occupied() [2]image.Point {
 	return [2]image.Point{a.tile(), a.tile()}
 }
 
+func (a *Adventurer) standsOn() image.Point {
+	return a.tile()
+}
+
 // lineStart returns the tile that the army lines up from. If the adventurer is
 // waiting to get onto a full tile, it is that one, so that its army clears it.
 func (a *Adventurer) lineStart() image.Point {

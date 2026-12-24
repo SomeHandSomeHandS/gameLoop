@@ -103,6 +103,10 @@ func (u *Unit) occupied() [2]image.Point {
 	return [2]image.Point{u.from, u.to}
 }
 
+func (u *Unit) standsOn() image.Point {
+	return u.to
+}
+
 // unitPosition returns where to draw a sprite's frame for it to stand on tile.
 func unitPosition(tile image.Point) (x, y float64) {
 	return float64(tile.X*tileSize + unitOffsetX), float64(tile.Y*tileSize + unitOffsetY)

@@ -28,6 +28,9 @@ var (
 // keeps the body in place when the entity turns around.
 const bodyWidth = 28
 
+// standingWidth is how wide a standing entity is drawn at medium size.
+const standingWidth = 16
+
 // frameAt returns the column to show after the given number of ticks, looping
 // back to the first frame at the end of the row.
 func (a animation) frameAt(tick int) int {

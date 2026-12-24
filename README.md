@@ -88,11 +88,13 @@ much each one takes up depends on its size:
 | `very small` | 0.5 |
 | `small` | 0.75 |
 | `medium` | 1 |
-| `large` | 1.5 |
-| `very large` | 2 |
+| `large` | 2 |
+| `very large` | 4.5 |
 
-So a tile with the default capacity of 3 holds three medium entities, or one very
-large and one medium. The sizes are set in `game/entity.go`.
+So a tile with the default capacity of 3 holds three medium entities, or one large
+and one medium. An entity that needs more than a tile's capacity, like a very large
+one, only fits on a tile that nobody else is on. The sizes are set in
+`game/entity.go`.
 
 - A unit walking between two tiles takes up space on both until it arrives.
 - A unit goes around tiles filled by entities that are standing still, and to
@@ -102,6 +104,11 @@ large and one medium. The sizes are set in `game/entity.go`.
   the way, the army moves on to let it through.
 - Entities that are already too many for a tile when a map starts stay there, but
   nobody else can join them.
+
+Entities on the same tile are drawn in a formation: two side by side, three in a
+triangle, and more in two rows, with the biggest at the back. This changes only how
+they look, and there is no collision detection. The formations are in
+`game/formation.go`.
 
 ## Adventurers and armies
 
