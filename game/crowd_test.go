@@ -37,9 +37,11 @@ func TestCrowd_WhoFitsTogether(t *testing.T) {
 		{[]Size{m, m, m}, m, false},
 		{[]Size{m, m, m}, vs, false},
 		{[]Size{l}, m, true},
-		{[]Size{l, m}, vs, false},
-		{[]Size{l}, l, false},
-		// Very large is over the capacity by itself, so it has to be alone.
+		{[]Size{l, m}, vs, true},
+		{[]Size{l, m}, s, false},
+		{[]Size{l}, l, true},
+		{[]Size{l, l}, vs, false},
+		// Very large leaves too little room for anyone else.
 		{[]Size{vl}, vs, false},
 		{[]Size{vs}, vl, false},
 		{[]Size{s, s, s}, s, true},
@@ -96,7 +98,7 @@ func TestUnit_WaitsForRoomAndCarriesOn(t *testing.T) {
 	end := image.Pt(9, 0)
 	r := NewRoute(testLevel([]image.Point{end}, walls...))
 	u := NewUnit(testEntity, image.Pt(0, 0))
-	there := unitsOn(image.Pt(4, 0), SizeLarge, SizeMedium)
+	there := unitsOn(image.Pt(4, 0), SizeLarge, SizeMedium, SizeVerySmall)
 	NewCrowd(testLevel(nil).board, adventurerOn(farAway), append(there, u))
 
 	updateTimes(t, u, r, 10*ticksPerTile)
@@ -163,14 +165,13 @@ func TestWalk_OwnArmyMakesWay(t *testing.T) {
 // checkCapacity fails if anyone's tile is too full, going by where they are drawn.
 func checkCapacity(t *testing.T, c *Crowd) {
 	t.Helper()
-	used, count := map[image.Point]float64{}, map[image.Point]int{}
+	used := map[image.Point]float64{}
 	for _, m := range c.members {
 		e := m.entity()
 		used[e.tile()] += e.Size.space()
-		count[e.tile()]++
 	}
 	for p, space := range used {
-		if capacity := c.board.tiles[tileIndex(p)].Capacity; space > capacity && count[p] > 1 {
+		if capacity := c.board.tiles[tileIndex(p)].Capacity; space > capacity {
 			t.Fatalf("%v holds %v, more than its capacity of %v", p, space, capacity)
 		}
 	}

@@ -88,13 +88,11 @@ much each one takes up depends on its size:
 | `very small` | 0.5 |
 | `small` | 0.75 |
 | `medium` | 1 |
-| `large` | 2 |
-| `very large` | 4.5 |
+| `large` | 1.5 |
+| `very large` | 2.75 |
 
-So a tile with the default capacity of 3 holds three medium entities, or one large
-and one medium. An entity that needs more than a tile's capacity, like a very large
-one, only fits on a tile that nobody else is on. The sizes are set in
-`game/entity.go`.
+So a tile with the default capacity of 3 holds three medium entities, two large ones,
+or a single very large one. The sizes are set in `game/entity.go`.
 
 - A unit walking between two tiles takes up space on both until it arrives.
 - A unit goes around tiles filled by entities that are standing still, and to

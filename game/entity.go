@@ -43,8 +43,8 @@ var sizes = map[Size]struct {
 	SizeVerySmall: {"very small", 0.5, 0.5},
 	SizeSmall:     {"small", 0.75, 0.75},
 	SizeMedium:    {"medium", 1, 1},
-	SizeLarge:     {"large", 1.5, 2},
-	SizeVeryLarge: {"very large", 2, 4.5},
+	SizeLarge:     {"large", 1.5, 1.5},
+	SizeVeryLarge: {"very large", 2, 2.75},
 }
 
 func (s Size) String() string {

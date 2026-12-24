@@ -3,8 +3,7 @@ package game
 import "image"
 
 // Crowd is everyone on the map. It limits how many entities can be on a tile at
-// once: their sizes together can't take up more than the tile's capacity. An entity
-// that is too big for a tile can still have it to itself.
+// once: their sizes together can't take up more than the tile's capacity.
 type Crowd struct {
 	board   *Board
 	members []occupant
@@ -59,7 +58,7 @@ func (e *Entity) fullTiles(standingOnly bool) [tilesPerLayer]bool {
 		return full
 	}
 	for i, used := range e.crowd.used(e, standingOnly) {
-		full[i] = used > 0 && used+e.Size.space() > e.crowd.board.tiles[i].Capacity
+		full[i] = used+e.Size.space() > e.crowd.board.tiles[i].Capacity
 	}
 	return full
 }
