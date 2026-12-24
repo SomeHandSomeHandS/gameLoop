@@ -40,15 +40,16 @@ effect, but the adventurer only walks after it.
 ## Phases
 
 While you play, the game loops through six phases: start, standby, main, combat,
-second and end, then start again. The top left shows the current one. The loop
-begins with the first press and starts over when the map changes.
+second and end, then start again. Once through all six is a turn. The top left shows
+the current turn, counted from 1, and phase. The loop begins with the first press, and
+starts over at turn 1 when the map changes.
 
 | Phase | Ticks | What can happen |
 | --- | --- | --- |
 | Start | 5 | Nothing yet |
 | Standby | 180 | Recruit units and command the army |
-| Main | 120 | The adventurer and all units move |
-| Combat | 120 | The adventurer and all units hit enemies next to them, and the battle stats show |
+| Main | 120 | The adventurer and all units move. At the very end, the game finds the fights for combat |
+| Combat | 120 | The fights happen, and the battle stats show |
 | Second | 5 | Nothing yet |
 | End | 5 | Nothing yet |
 
@@ -62,16 +63,30 @@ they don't set off when there is too little time left to get to the next one.
 
 ### Combat
 
-The adventurer and each unit hit once per combat phase, if an enemy is on one of the 8
-tiles around theirs. With several in reach, they hit the one with the least health
-left. Units fight whether or not somebody has recruited them.
+A fight is one army against one enemy, such as the boss, with someone from the army on
+one of the 8 tiles around the enemy. The adventurer and its units are one army, and the
+units that nobody has recruited fight together as another. All the fights in one combat
+phase are the battle.
 
-A hit takes `strength + attack` of the attacker minus `armor + defense` of the enemy
-from its health, but at least 1. The rule is `damage` in `game/combat.go`. An enemy
-without health is gone.
+The game finds the fights at the end of the main phase. In the combat phase, up to 3 of
+them run at the same time, each in its own goroutine. When all of those are finished, it
+picks the next 3 from the fights that are still valid, and so on until none are left. A
+fight is off if its enemy has fallen, or everyone who could reach it. The 3 is `maxFights`
+in `game/fight.go`.
 
-The hits land at the start of the phase, and the rest of it shows the battle stats, if
-there was an enemy on the map:
+In each fight, everyone in the army who is next to the enemy hits it once, and the enemy
+hits back once, at the one of them with the least health left. So whoever is next to two
+enemies is in two fights, and hits both. Hits in fights that run together land at the
+same time, so even an enemy that falls hits back.
+
+A hit takes `strength + attack` of the attacker minus `armor + defense` of the target
+from its health, but at least 1. The rule is `damage` in `game/combat.go`. Enemies and
+units without health are gone. If the adventurer falls, the level stops, and Space
+starts it over with full health. Nothing else heals anyone.
+
+The fights are over at the start of the phase, and the rest of it shows the battle stats,
+if there was an enemy on the map. The first line has the turn and how many fights there
+were:
 
 | Line | Who it adds up |
 | --- | --- |
@@ -84,8 +99,8 @@ there was an enemy on the map:
 `HP left` is what the group has left after it, out of its full health. A line is left out
 when nobody is in it. The stats are in `game/battle.go`.
 
-Enemies have a red line and a health bar. They stand still and don't hit back yet, and
-nobody can walk onto their tile.
+Enemies have a red line and a health bar. They stand still, and nobody can walk onto
+their tile. The adventurer and units get a blue health bar once they are hurt.
 
 ### The boss
 

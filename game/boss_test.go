@@ -46,7 +46,7 @@ func TestBoss_HitFromAroundBothTiles(t *testing.T) {
 			p := image.Pt(x, y)
 			boss := NewBoss(testEntity, image.Pt(5, 5))
 			boss.Health = 10
-			fight(adventurerOn(p), nil, []*Enemy{boss})
+			fightNow(adventurerOn(p), nil, []*Enemy{boss})
 			inReach := p.In(image.Rect(4, 4, 8, 7)) && !boss.holds(p)
 			if got := boss.hurt > 0; got != inReach {
 				t.Errorf("hit from %v is %v, want %v", p, got, inReach)
@@ -64,6 +64,8 @@ func TestBoss_WavesFightUntilHeIsDefeated(t *testing.T) {
 	g := newBossGame(t)
 	// He has to last long enough for the queue to fill up.
 	g.boss.Health = 500
+	// Weak hits keep everyone standing, so that the units can be counted.
+	g.boss.Strength, g.boss.Attack = 0, 0
 	first, waveTurns := len(g.units), g.levels.current.WaveTurns
 
 	most := 0

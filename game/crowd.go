@@ -70,11 +70,10 @@ func (c *Crowd) addEnemies(enemies []*Enemy) {
 	}
 }
 
-// removeDefeated takes out the enemies that have no health left.
+// removeDefeated takes out everyone who has no health left.
 func (c *Crowd) removeDefeated() {
 	c.members = slices.DeleteFunc(c.members, func(m occupant) bool {
-		e, ok := m.(*Enemy)
-		return ok && e.healthLeft() <= 0
+		return m.entity().healthLeft() <= 0
 	})
 }
 

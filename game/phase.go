@@ -66,6 +66,12 @@ func (l *PhaseLoop) starting() bool {
 	return l.tick == 0
 }
 
+// number returns which turn it is, counting from 1. A turn is once through all the
+// phases.
+func (l *PhaseLoop) number() int {
+	return l.turn + 1
+}
+
 // ticksLeft returns how many ticks of the current phase are left, with this one.
 func (l *PhaseLoop) ticksLeft() int {
 	return phases[l.current].ticks - l.tick
