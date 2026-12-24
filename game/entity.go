@@ -33,18 +33,20 @@ const (
 )
 
 // sizes gives each Size its name in the entities file, how much its art is
-// scaled when drawn, and how much of a tile's capacity it takes up. Keep space to
-// multiples of 0.25, which add up without rounding errors.
+// scaled when drawn, how much of a tile's capacity it takes up, and how much it
+// weighs unless the file says otherwise. Keep space to multiples of 0.25, which add
+// up without rounding errors.
 var sizes = map[Size]struct {
-	name  string
-	scale float64
-	space float64
+	name   string
+	scale  float64
+	space  float64
+	weight float64
 }{
-	SizeVerySmall: {"very small", 0.5, 0.5},
-	SizeSmall:     {"small", 0.75, 0.75},
-	SizeMedium:    {"medium", 1, 1},
-	SizeLarge:     {"large", 1.5, 1.5},
-	SizeVeryLarge: {"very large", 2, 2.75},
+	SizeVerySmall: {"very small", 0.5, 0.5, 0.5},
+	SizeSmall:     {"small", 0.75, 0.75, 0.75},
+	SizeMedium:    {"medium", 1, 1, 1},
+	SizeLarge:     {"large", 1.5, 1.5, 1.5},
+	SizeVeryLarge: {"very large", 2, 2.75, 2.75},
 }
 
 func (s Size) String() string {
@@ -73,6 +75,11 @@ func (s Size) space() float64 {
 	return sizes[s].space
 }
 
+// baseWeight is what an entity of this size weighs unless it has its own weight.
+func (s Size) baseWeight() float64 {
+	return sizes[s].weight
+}
+
 // Stats are what an entity is capable of. Only Speed and Size affect the
 // game so far.
 type Stats struct {
@@ -84,6 +91,8 @@ type Stats struct {
 	Strength int     `json:"strength"`
 	Attack   int     `json:"attack"`
 	Size     Size    `json:"size"`
+	// Weight is the size's base weight unless the entities file gives another.
+	Weight float64 `json:"weight"`
 }
 
 // Entity is a character on the map: an Adventurer or a Unit. Each one holds its
@@ -217,6 +226,8 @@ func loadEntities(path string) (*Entities, error) {
 type entityEntry struct {
 	Entity
 	SpriteSheet string `json:"spriteSheet"`
+	// Weight is read here instead of into Stats, to tell a missing one from 0.
+	Weight *float64 `json:"weight"`
 }
 
 // buildEntities checks the entries and loads their sprite sheets from dir. The
@@ -225,6 +236,10 @@ func buildEntities(entries []entityEntry, dir, required string) (map[string]Enti
 	entities := map[string]Entity{}
 	for _, entry := range entries {
 		e := entry.Entity
+		e.Weight = e.Size.baseWeight()
+		if entry.Weight != nil {
+			e.Weight = *entry.Weight
+		}
 		if err := e.check(); err != nil {
 			return nil, fmt.Errorf("%q %w", e.Name, err)
 		}
@@ -260,6 +275,8 @@ func (e *Entity) check() error {
 		return fmt.Errorf("has a negative stat")
 	case e.Size == 0:
 		return fmt.Errorf("has no size")
+	case e.Weight <= 0:
+		return fmt.Errorf("has weight %v, want more than 0", e.Weight)
 	}
 	return nil
 }
