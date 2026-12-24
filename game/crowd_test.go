@@ -110,63 +110,35 @@ func TestUnit_WaitsForRoomAndCarriesOn(t *testing.T) {
 	checkStandingOn(t, u, end)
 }
 
-func TestWalk_StopsAtFullTile(t *testing.T) {
+func TestWalk_AdventurerTakesNoSpace(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
-	there := unitsOn(image.Pt(6, 5), SizeMedium, SizeMedium, SizeMedium)
-	NewCrowd(testLevel(nil).board, a, there)
-	walk := func(dir Dir) image.Point {
-		for range ticksPerTile {
-			a.Walk(dir, true)
-		}
-		return a.tile()
+	full := image.Pt(6, 5)
+	there := unitsOn(full, SizeMedium, SizeMedium, SizeMedium)
+	joining := NewUnit(sized(SizeMedium), image.Pt(7, 5))
+	NewCrowd(testLevel(nil).board, a, append(there, joining))
+	for range ticksPerTile {
+		a.Walk(DirRight, true)
 	}
-
-	if got := walk(DirRight); got != image.Pt(5, 5) || a.moving {
-		t.Fatalf("on %v moving=%v, want standing in front of the full tile", got, a.moving)
+	if a.tile() != full || !a.moving {
+		t.Fatalf("adventurer is on %v, want on the full tile", a.tile())
 	}
-	if got := walk(DirUp); got != image.Pt(5, 4) || !a.moving {
-		t.Fatalf("on %v moving=%v, want walking away", got, a.moving)
+	if joining.fits(full) {
+		t.Error("a fourth unit fits on the full tile")
 	}
-	walk(DirDown)
 	there[0].from, there[0].to = farAway, farAway
-	if got := walk(DirRight); got != image.Pt(6, 5) {
-		t.Fatalf("on %v, want on the tile that now has room", got)
+	if !joining.fits(full) {
+		t.Error("the adventurer takes the space of the third unit")
 	}
 }
 
-func TestWalk_OwnArmyMakesWay(t *testing.T) {
-	r := NewRoute(testLevel(nil))
-	for _, command := range []Command{CommandFollowBehind, CommandFollowInFront} {
-		for dir := range dirSteps {
-			// Nobody fits on a tile with anyone else, and the adventurer is
-			// surrounded.
-			a := NewAdventurer(sized(SizeVeryLarge), 0, 0)
-			middle := image.Pt(7, 7)
-			a.x, a.y = unitPosition(middle)
-			var units []*Unit
-			for _, step := range dirSteps {
-				units = append(units, unitsOn(middle.Add(step), SizeVeryLarge)...)
-			}
-			NewCrowd(testLevel(nil).board, a, units)
-			a.Recruit(units)
-			a.Command(command)
-			for range 20 * ticksPerTile {
-				a.Walk(dir, true)
-				a.LeadArmy(r, r)
-			}
-			moved := a.tile().Sub(middle)
-			if steps := max(moved.X, -moved.X) + max(moved.Y, -moved.Y); steps < 4 {
-				t.Errorf("%v, walking %v: adventurer only got %d tiles away", command, dir, steps)
-			}
-		}
-	}
-}
-
-// checkCapacity fails if anyone's tile is too full, going by where they are drawn.
+// checkCapacity fails if any tile has too many units, going by where they are drawn.
 func checkCapacity(t *testing.T, c *Crowd) {
 	t.Helper()
 	used := map[image.Point]float64{}
 	for _, m := range c.members {
+		if _, ok := m.(*Adventurer); ok {
+			continue
+		}
 		e := m.entity()
 		used[e.tile()] += e.Size.space()
 	}

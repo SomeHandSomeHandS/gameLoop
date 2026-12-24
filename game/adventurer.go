@@ -12,8 +12,6 @@ type Adventurer struct {
 	// heading is the direction last walked in. Unlike facing it can be up or down,
 	// so the army knows where behind and in front are.
 	heading Dir
-	// waiting is set while the adventurer is held up by a full tile ahead.
-	waiting bool
 
 	army Army
 }
@@ -52,15 +50,6 @@ func (a *Adventurer) occupied() [2]image.Point {
 }
 
 func (a *Adventurer) standsOn() image.Point {
-	return a.tile()
-}
-
-// lineStart returns the tile that the army lines up from. If the adventurer is
-// waiting to get onto a full tile, it is that one, so that its army clears it.
-func (a *Adventurer) lineStart() image.Point {
-	if a.waiting {
-		return a.tile().Add(dirSteps[a.heading])
-	}
 	return a.tile()
 }
 

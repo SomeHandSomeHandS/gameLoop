@@ -46,7 +46,7 @@ func TestOpponent(t *testing.T) {
 		{"outnumbered", 9, 5, nil},
 		{"closest one below", 5, 4, []int{5}},
 		{"closest one above", 1, 3, []int{1, 2}},
-		{"tie goes to the higher one", 3, 4, []int{3}},
+		{"tie goes to the lower one", 3, 2, []int{3}},
 		{"nobody left", 3, 0, []int{1, 2, 3, 4, 5}},
 	} {
 		for i, e := range enemies {
@@ -69,8 +69,10 @@ func TestFight_DamageByPosition(t *testing.T) {
 		unitsHurt, enemiesHurt []int
 	}{
 		{3, 3, []int{7, 7, 7}, []int{10, 10, 10}},
-		{5, 3, []int{7, 7, 7, 0, 0}, []int{10, 10, 30}},
-		{2, 4, []int{7, 21}, []int{10, 10, 0, 0}},
+		// The fifth unit is two tiles from the closest enemy, so it sits out.
+		{5, 3, []int{7, 7, 7, 0, 0}, []int{10, 10, 20}},
+		// So does the fourth enemy here.
+		{2, 4, []int{7, 14}, []int{10, 10, 0, 0}},
 	} {
 		units := armyOn(10, standingColumn(5, 5, tt.units)...)
 		enemies := testEnemies(100, standingColumn(6, 5, tt.enemies)...)
@@ -90,21 +92,28 @@ func TestFight_DamageByPosition(t *testing.T) {
 	}
 }
 
-func TestFight_WholeArmyTakesPart(t *testing.T) {
-	// The army stands in a line away from the enemy, and only the first one touches it.
-	// The last one is far behind.
-	a := adventurerOn(image.Pt(5, 5))
+func TestFight_OnlyThoseNextToTheEnemyTakePart(t *testing.T) {
+	// The adventurer and the first unit in line didn't make it to the enemies, but the
+	// second one did. The third enemy is too far back.
+	a := adventurerOn(image.Pt(3, 5))
 	a.Entity.Stats = fighter(1, 0).Stats
 	a.Health = 100
-	units := armyOn(10, image.Pt(4, 5), image.Pt(3, 5), image.Pt(0, 5))
+	units := armyOn(10, image.Pt(3, 6), image.Pt(5, 5))
 	for _, u := range units {
 		u.leader = a
 		a.army.units = append(a.army.units, u)
 	}
-	enemies := testEnemies(100, image.Pt(6, 5))
+	enemies := testEnemies(100, image.Pt(6, 5), image.Pt(6, 6), image.Pt(7, 6))
+	for _, e := range enemies {
+		e.Strength = 7
+	}
 	fightNow(a, units, enemies)
-	if enemies[0].hurt != 31 {
-		t.Errorf("enemy lost %d, want 31 from the adventurer and three units", enemies[0].hurt)
+	// It has position 3, so of the two in the fight it hits the second.
+	if got := hurts(enemies); !slices.Equal(got, []int{0, 10, 0}) {
+		t.Errorf("enemies lost %v, want 10 for the second", got)
+	}
+	if got := hurts(units); a.hurt != 0 || !slices.Equal(got, []int{0, 14}) {
+		t.Errorf("adventurer lost %d and units %v, want 14 for the second unit only", a.hurt, got)
 	}
 }
 

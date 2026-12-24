@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"slices"
 )
 
 // recruitRange is how close a unit's feet have to be to the adventurer's to be
@@ -85,9 +86,19 @@ func (a *Army) update(leader *Adventurer, route, ground *Route) {
 			u.Halt()
 		}
 	case CommandMarch:
+		// The first ones at the end of the route bring the others into the fight.
+		var arrived []occupant
+		for _, u := range a.units {
+			if route.stepsFrom(u.to) == 0 {
+				arrived = append(arrived, u)
+			}
+		}
+		posts := a.battlePosts(leader.crowd, leader.crowd.foesNextTo(arrived), route, ground)
 		speed := a.speed()
 		for _, u := range a.units {
-			if route.Blocked(u.from) && route.Blocked(u.to) {
+			if post, ok := posts[u]; ok {
+				u.walk(ground.To(post), speed)
+			} else if route.Blocked(u.from) && route.Blocked(u.to) {
 				// It followed the leader off the sprite path.
 				u.walk(route.joining(ground), speed)
 			} else {
@@ -100,12 +111,24 @@ func (a *Army) update(leader *Adventurer, route, ground *Route) {
 // follow lines the units up from the leader, one tile apart. side is 1 for the
 // way the leader is heading and -1 for the opposite way. A unit without enough tiles
 // left to get to its place goes to a tile on route, the sprite path, instead.
+//
+// Once the leader stops next to an enemy, the units go to the tiles next to that enemy army
+// instead, to take part in the fight.
 func (a *Army) follow(leader *Adventurer, route, ground *Route, side int) {
-	center := leader.lineStart()
+	center := leader.tile()
 	toSide := dirSteps[leader.heading].Mul(side)
 	taken := map[image.Point]bool{center: true}
 	armySpeed := a.speed()
+	var foes []*Enemy
+	if !leader.moving {
+		foes = leader.crowd.foesNextTo([]occupant{leader})
+	}
+	posts := a.battlePosts(leader.crowd, foes, route, ground)
 	for i, u := range a.units {
+		if post, ok := posts[u]; ok {
+			u.walk(ground.To(post), armySpeed)
+			continue
+		}
 		place := center.Add(toSide.Mul(i + 1))
 		goal := nearestTile(place, toSide, u.reachable(ground), taken, u.fullTiles(true))
 		taken[goal] = true
@@ -122,6 +145,78 @@ func (a *Army) follow(leader *Adventurer, route, ground *Route, side int) {
 		}
 		u.walk(toGoal, speed)
 	}
+}
+
+// foesNextTo returns everyone in the enemy armies that one of these entities is next to.
+func (c *Crowd) foesNextTo(friends []occupant) []*Enemy {
+	if c == nil || len(friends) == 0 {
+		return nil
+	}
+	var foes []*Enemy
+	for _, army := range enemyArmies(c.enemies()) {
+		near := slices.ContainsFunc(army, func(e ranked) bool {
+			return slices.ContainsFunc(friends, func(f occupant) bool { return facing(ranked{occupant: f}, e) })
+		})
+		if near {
+			for _, e := range army {
+				foes = append(foes, e.occupant.(*Enemy))
+			}
+		}
+	}
+	return foes
+}
+
+// battlePosts returns the tiles next to foes where units go to take part in the fight. In
+// the order of their positions, each gets the tile with the fewest others of the army, and
+// of those the closest. A unit without the tiles or time left to get to one goes as close
+// as it can on route, the sprite path, to try again in the next main phase. If there is no
+// room for a unit at all, it is left out.
+func (a *Army) battlePosts(crowd *Crowd, foes []*Enemy, route, ground *Route) map[*Unit]image.Point {
+	if len(foes) == 0 {
+		return nil
+	}
+
+	posts := map[*Unit]image.Point{}
+	var sent [tilesPerLayer]int
+	// coming is the space that units take up on their tile once they get there.
+	var coming [tilesPerLayer]float64
+	for _, u := range a.units {
+		ways := u.around(ground)
+		there := crowd.used(&u.Entity, true)
+		best, bestSteps := -1, 0
+		closest, closestSteps := -1, 0
+		for i := range tilesPerLayer {
+			p := tileAt(i)
+			steps := ways.stepsFrom(p)
+			if steps == unreachable ||
+				there[i]+coming[i]+u.Size.space() > crowd.board.tiles[i].Capacity ||
+				!slices.ContainsFunc(foes, func(e *Enemy) bool { return e.touches(p) }) {
+				continue
+			}
+			if closest < 0 || steps < closestSteps {
+				closest, closestSteps = i, steps
+			}
+			if float64(steps) > u.tilesLeft {
+				continue
+			}
+			if best < 0 || sent[i] < sent[best] || sent[i] == sent[best] && steps < bestSteps {
+				best, bestSteps = i, steps
+			}
+		}
+		if closest < 0 {
+			continue
+		}
+		if best < 0 {
+			posts[u] = u.waitingTile(tileAt(closest), route, ground)
+			continue
+		}
+		posts[u] = tileAt(best)
+		sent[best]++
+		if u.moving || u.to != posts[u] {
+			coming[best] += u.Size.space()
+		}
+	}
+	return posts
 }
 
 // around returns the ways from the unit's tile over ground, going around full tiles.

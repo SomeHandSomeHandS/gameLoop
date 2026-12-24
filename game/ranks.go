@@ -94,7 +94,7 @@ func standingTiles(m occupant) []image.Point {
 }
 
 // opponent returns whom someone at position hits: the one still standing at the same
-// position, or else at the closest one. Of two equally close, it is the higher
+// position, or else at the closest one. Of two equally close, it is the lower
 // position. It returns nil if nobody is standing.
 func opponent(position int, others []ranked) *Entity {
 	var best ranked
@@ -104,7 +104,7 @@ func opponent(position int, others []ranked) *Entity {
 			continue
 		}
 		if best.occupant == nil || distance(r) < distance(best) ||
-			distance(r) == distance(best) && r.position > best.position {
+			distance(r) == distance(best) && r.position < best.position {
 			best = r
 		}
 	}
