@@ -22,14 +22,13 @@ var (
 	idleAnimation = animation{row: 0, frames: 13, ticksPerFrame: 8}
 	runAnimation  = animation{row: 1, frames: 8, ticksPerFrame: 6}
 
-	// These play once, in the combat phase. An attack and a fall together have to fit
-	// in it.
+	// These play in the combat phase, which has to fit maxAttacks of them; see beat.
 	attackAnimations = [...]animation{
-		{row: 2, frames: 10, ticksPerFrame: 4},
-		{row: 3, frames: 10, ticksPerFrame: 4},
-		{row: 4, frames: 10, ticksPerFrame: 4},
+		{row: 2, frames: 10, ticksPerFrame: 2},
+		{row: 3, frames: 10, ticksPerFrame: 2},
+		{row: 4, frames: 10, ticksPerFrame: 2},
 	}
-	hurtAnimation = animation{row: 6, frames: 4, ticksPerFrame: 6}
+	hurtAnimation = animation{row: 6, frames: 4, ticksPerFrame: 3}
 	fallAnimation = animation{row: 7, frames: 7, ticksPerFrame: 8}
 )
 

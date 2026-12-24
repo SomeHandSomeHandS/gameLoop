@@ -12,9 +12,9 @@ import (
 
 const testSpeed = 1
 
-var testEntity = Entity{Name: "test", Stats: Stats{Health: 1, Speed: testSpeed, Size: SizeMedium}}
+var testEntity = Entity{Name: "test", Stats: Stats{Health: 1, Speed: testSpeed, AttackSpeed: AttackVerySlow, Size: SizeMedium}}
 
-const validStats = `"health": 7, "armor": 1, "defense": 2, "speed": 1.25, "strength": 3, "attack": 4, "size": "very large"`
+const validStats = `"health": 7, "armor": 1, "defense": 2, "speed": 1.25, "strength": 3, "attack": 4, "attackSpeed": "fast", "size": "very large"`
 
 // entityJSON returns one entry for an entities file.
 func entityJSON(name, sheet, stats string) string {
@@ -63,7 +63,7 @@ func TestLoadEntities_OwnSheetAndStats(t *testing.T) {
 	}
 
 	hero, unit := entities.adventurers[playerAdventurer], entities.units[startUnit]
-	want := Stats{Health: 7, Armor: 1, Defense: 2, Speed: 1.25, Strength: 3, Attack: 4, Size: SizeVeryLarge, Weight: 2.75}
+	want := Stats{Health: 7, Armor: 1, Defense: 2, Speed: 1.25, Strength: 3, Attack: 4, AttackSpeed: AttackFast, Size: SizeVeryLarge, Weight: 2.75}
 	if hero.Stats != want {
 		t.Errorf("got %+v, want %+v", hero.Stats, want)
 	}
@@ -107,22 +107,24 @@ func TestLoadEntities_Invalid(t *testing.T) {
 		return entityJSON(startUnit, "a.png", strings.Replace(validStats, old, new, 1))
 	}
 	tests := map[string][]string{
-		"bad JSON":        {"{", unit("", "")},
-		"no unit":         {hero},
-		"no adventurer":   {"", unit("", "")},
-		"name used twice": {hero, unit("", ""), unit("", "")},
-		"no name":         {hero, unit("", ""), entityJSON("", "a.png", validStats)},
-		"unknown size":    {hero, unit("very large", "huge")},
-		"no size":         {hero, unit(`, "size": "very large"`, "")},
-		"misspelled stat": {hero, unit("armor", "armour")},
-		"no health":       {hero, unit(`"health": 7`, `"health": 0`)},
-		"no speed":        {hero, unit("1.25", "0")},
-		"negative stat":   {hero, unit(`"attack": 4`, `"attack": -4`)},
-		"no weight":       {hero, unit(`"attack": 4`, `"attack": 4, "weight": 0`)},
-		"no sheet":        {hero, entityJSON(startUnit, "", validStats)},
-		"missing sheet":   {hero, entityJSON(startUnit, "c.png", validStats)},
-		"sheet not image": {hero, entityJSON(startUnit, entitiesFile, validStats)},
-		"sheet too small": {hero, entityJSON(startUnit, "small.png", validStats)},
+		"bad JSON":             {"{", unit("", "")},
+		"no unit":              {hero},
+		"no adventurer":        {"", unit("", "")},
+		"name used twice":      {hero, unit("", ""), unit("", "")},
+		"no name":              {hero, unit("", ""), entityJSON("", "a.png", validStats)},
+		"unknown size":         {hero, unit("very large", "huge")},
+		"no size":              {hero, unit(`, "size": "very large"`, "")},
+		"unknown attack speed": {hero, unit(`"fast"`, `"faster"`)},
+		"no attack speed":      {hero, unit(`"attackSpeed": "fast", `, "")},
+		"misspelled stat":      {hero, unit("armor", "armour")},
+		"no health":            {hero, unit(`"health": 7`, `"health": 0`)},
+		"no speed":             {hero, unit("1.25", "0")},
+		"negative stat":        {hero, unit(`"attack": 4`, `"attack": -4`)},
+		"no weight":            {hero, unit(`"attack": 4`, `"attack": 4, "weight": 0`)},
+		"no sheet":             {hero, entityJSON(startUnit, "", validStats)},
+		"missing sheet":        {hero, entityJSON(startUnit, "c.png", validStats)},
+		"sheet not image":      {hero, entityJSON(startUnit, entitiesFile, validStats)},
+		"sheet too small":      {hero, entityJSON(startUnit, "small.png", validStats)},
 	}
 	for name, entries := range tests {
 		t.Run(name, func(t *testing.T) {

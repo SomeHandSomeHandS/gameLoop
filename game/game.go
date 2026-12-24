@@ -44,6 +44,8 @@ type Game struct {
 	// battle is set up at the end of the main phase and fought in the combat phase. It
 	// is nil if there was no enemy.
 	battle *battle
+	// roll decides which attacks hit.
+	roll roller
 
 	mode          Mode
 	gameOverCount int
@@ -90,6 +92,7 @@ func NewGame() (*Game, error) {
 
 	g := &Game{
 		mode: ModeTitle,
+		roll: randomRoll,
 	}
 
 	g.input, err = NewInput()
@@ -277,7 +280,7 @@ func (g *Game) playTick(o Orders) {
 		if g.phases.ticksLeft() == 1 {
 			g.battle = nil
 			if len(g.enemies) > 0 {
-				g.battle = newBattle(g.phases.number(), g.player, g.units, g.enemies)
+				g.battle = newBattle(g.phases.number(), g.roll, g.player, g.units, g.enemies)
 			}
 		}
 	} else {
@@ -387,6 +390,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 
 	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\nTurn: %d\nPhase: %v\n%v", ebiten.ActualTPS(), g.phases.number(), g.phases.current, &g.player.army))
+	drawClinks(screen, g.crowd.members)
 	// On the first tick the fights haven't happened yet.
 	if g.phases.current == PhaseCombat && !g.phases.starting() && g.battle != nil {
 		g.battle.draw(screen)
@@ -401,16 +405,25 @@ var (
 	enemyColor = color.RGBA{R: 220, G: 40, B: 40, A: 255}
 )
 
+const healthBarHeight = 3
+
+// healthBarTop returns the top of the place for the entity's health bar, over its head.
+func (e *Entity) healthBarTop() float64 {
+	// plume is how far a helmet's plume can stick out above the body.
+	const plume = 3
+	_, y := e.drawnFeet()
+	return y - (bodyUp+plume)*e.Size.scale() - healthBarHeight - 1
+}
+
 // drawHealthBar shows over an entity's head how much of its health is left, if any.
 func drawHealthBar(screen *ebiten.Image, e *Entity, c color.Color) {
 	if e.shownHealth() <= 0 {
 		return
 	}
-	// plume is how far a helmet's plume can stick out above the body.
-	const height, plume = 3, 3
+	const height = healthBarHeight
 	width := float32(16 * e.Size.scale())
-	x, y := e.drawnFeet()
-	left, top := float32(x)-width/2, float32(y-(bodyUp+plume)*e.Size.scale())-height-1
+	x, _ := e.drawnFeet()
+	left, top := float32(x)-width/2, float32(e.healthBarTop())
 	full := width * float32(e.shownHealth()) / float32(e.Health)
 	vector.FillRect(screen, left, top, width, height, color.RGBA{A: 255}, false)
 	vector.FillRect(screen, left, top, full, height, c, false)

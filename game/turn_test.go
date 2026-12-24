@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// newTestGame returns a game on the first shipped map, at its first tick.
+// newTestGame returns a game on the first shipped map, at its first tick. Everyone
+// gets their best rolls, so that battles always go the same way.
 func newTestGame(t *testing.T) *Game {
 	t.Helper()
 	t.Chdir("..")
@@ -14,6 +15,7 @@ func newTestGame(t *testing.T) *Game {
 	if err != nil {
 		t.Fatal(err)
 	}
+	g.roll = highRoll
 	return g
 }
 
@@ -85,6 +87,7 @@ func TestTurn_TilesDependOnSpeed(t *testing.T) {
 	slow, fast := NewUnit(testEntity, image.Pt(1, 12)), NewUnit(testEntity, image.Pt(2, 12))
 	loner.Speed, slow.Speed, fast.Speed = 2, 1, 2
 	g.units = []*Unit{loner, slow, fast}
+	g.enemies = nil
 	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
 	g.route.SetEnds([]image.Point{{X: 14, Y: 12}})
 	g.player.x, g.player.y = unitPosition(image.Pt(2, 9))

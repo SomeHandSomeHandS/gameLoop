@@ -9,6 +9,7 @@
             "speed": 1.5,
             "strength": 10,
             "attack": 10,
+            "attackSpeed": "normal",
             "size": "medium"
         }
     ],
@@ -22,6 +23,7 @@
             "speed": 2,
             "strength": 5,
             "attack": 5,
+            "attackSpeed": "normal",
             "size": "medium"
         }
     ],
@@ -35,6 +37,7 @@
             "speed": 1,
             "strength": 5,
             "attack": 5,
+            "attackSpeed": "normal",
             "size": "medium"
         },
         {
@@ -46,6 +49,7 @@
             "speed": 1,
             "strength": 20,
             "attack": 20,
+            "attackSpeed": "normal",
             "size": "very large"
         }
     ]

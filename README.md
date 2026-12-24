@@ -49,7 +49,7 @@ starts over at turn 1 when the map changes.
 | Start | 5 | Nothing yet |
 | Standby | 180 | Recruit units and command the army |
 | Main | 120 | The adventurer and all units move. At the very end, the game finds the fights for combat |
-| Combat | 120 | The fights happen, and the battle stats show |
+| Combat | 210 | The fights happen, and the battle stats show |
 | Second | 5 | Nothing yet |
 | End | 5 | Nothing yet |
 
@@ -100,23 +100,49 @@ falls, the ones behind move up after the battle.
 Only those take part who have made it to a tile next to the other army by the end of the
 main phase. Everyone further back sits the fight out: they don't hit, and nobody hits them.
 
-In each fight, everyone who takes part hits once, at the opponent with the same position. If
-that one isn't in the fight or has fallen, or their army is bigger, they hit the closest
+When a fight starts, everyone who takes part locks onto the opponent with the same position. If
+that one isn't in the fight or has fallen, or their army is bigger, they take the closest
 position, and the lower one of two that are equally close. So with all of 5 against 3, positions
-3, 4 and 5 all hit position 3, and nobody hits 4 and 5. The rules are in `game/ranks.go`.
+3, 4 and 5 all attack position 3, and nobody attacks 4 and 5. The rules are in `game/ranks.go`.
+Nobody changes opponent during the fight, so once theirs falls, their attacks that are left
+are lost.
 
-Whoever is next to two enemy armies is in two fights and hits in both. Hits in fights that run together land at the same
-time, so even someone who falls hits back.
+Attack speed sets how many attacks someone has in one combat phase:
 
-A hit takes `strength + attack` of the attacker minus `armor + defense` of the target
-from its health, but at least 1. The rule is `damage` in `game/combat.go`. Enemies and
+| `attackSpeed` | Attacks |
+| --- | --- |
+| `very fast` | 5 |
+| `fast` | 4 |
+| `normal` | 3 |
+| `slow` | 2 |
+| `very slow` | 1 |
+
+Everyone's first attacks land at the same time, then the second ones, and so on. Whoever
+falls still gets in the attack of that moment, but none after it. Someone next to two enemy
+armies is in two fights, and their attacks take turns between those.
+
+Each attack rolls anew for both sides:
+
+- Attack is 3 plus a roll from 0 to the attacker's `attack`.
+- Defense is 2 plus a roll from 0 to the target's `defense`.
+
+Rolls are whole numbers, and all equally likely. The attack hits if it is higher than the
+defense. Otherwise it is blocked and does nothing. `attack` and `defense` only
+decide this, not the damage. The 3 and the 2 are `baseAttack` and
+`baseDefense` in `game/combat.go`.
+
+A hit then rolls for damage, which is a roll from 1 to the attacker's `strength` minus a roll
+from 0 to the target's `armor`. If nothing is left, the hit does no damage, and
+`*clink*` shows above the target for half a second. The rules are `hits` and `damage` in
+`game/combat.go`. Enemies and
 units without health are gone at the end of the phase. If the adventurer falls, the level stops, and Space
 starts it over with full health. Nothing else heals anyone.
 
 The fights are decided at the start of the phase, and the rest of it shows them. Everyone
-who fought turns to their opponent and attacks once, all at the same time. Then those who
-were hit flinch, or fall and stay down until the end of the phase. That is also when their
-health bars drop. Someone in several fights still attacks and flinches only once. This is in
+who fought turns to their opponent and attacks, all at the same time. Then those who
+were hurt flinch and their health bars drop, while those who blocked, or whose armor stopped the
+hit, stand still. This goes on
+until everyone is out of attacks. Those who fall stay down until the end of the phase. This is in
 `game/scene.go`, and doesn't change who hits whom.
 
 The battle stats show during that time, if there was an enemy on the map. The first line has the turn and how many fights there
@@ -129,6 +155,8 @@ were:
 | `Red Knight` | The boss |
 | `Enemies` | All other enemies |
 
+`Hits` is how many of the group's attacks got through the defense, out of all of them, such as
+`4/6`. It includes hits that the armor stopped.
 `Damage` is the health that the group took from its targets in this battle, and
 `HP left` is what the group has left after it, out of its full health. A line is left out
 when nobody is in it. The stats are in `game/battle.go`.
@@ -274,12 +302,13 @@ the names are set in `game/entity.go`.
 | `spriteSheet` | Its sprite sheet, relative to `entities.json` |
 | `health` | More than 0 |
 | `armor`, `defense`, `strength`, `attack` | 0 or more |
+| `attackSpeed` | `very slow`, `slow`, `normal`, `fast` or `very fast`; see [Combat](#combat) |
 | `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second. An army needs more than its adventurer to get in front of it |
 | `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.5 or 2 times the art's size |
 | `weight` | Optional, more than 0. Without it, the entity gets the base weight for its size |
 
 `size` also sets how much of a tile the entity takes up; see [Full tiles](#full-tiles).
-`health`, `armor`, `defense`, `strength` and `attack` decide [combat](#combat). The
+`health`, `armor`, `defense`, `strength`, `attack` and `attackSpeed` decide [combat](#combat). The
 weight is loaded and shown, but nothing uses it yet.
 
 The base weights start out the same as the space each size takes up, but are set

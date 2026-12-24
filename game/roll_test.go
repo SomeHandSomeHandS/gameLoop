@@ -1,0 +1,177 @@
+package game
+
+import (
+	"image"
+	"slices"
+	"testing"
+)
+
+func TestAttackSpeed_Attacks(t *testing.T) {
+	for name, want := range map[string]int{"very fast": 5, "fast": 4, "normal": 3, "slow": 2, "very slow": 1} {
+		var speed AttackSpeed
+		if err := speed.UnmarshalText([]byte(name)); err != nil {
+			t.Fatal(err)
+		}
+		a := adventurerOn(image.Pt(5, 5))
+		a.Entity.Stats = fighter(10, 0).Stats
+		a.Health, a.AttackSpeed = 100, speed
+		enemy := testEnemies(100, image.Pt(6, 5))[0]
+		_, b := fightNow(a, nil, []*Enemy{enemy})
+		if speed.String() != name || b.army.strikes != want || enemy.hurt != 10*want {
+			t.Errorf("%s: %d attacks took %d, want %d attacks", name, b.army.strikes, enemy.hurt, want)
+		}
+	}
+}
+
+// rolls returns a roller with the given result for each highest roll. It fails if a roll
+// doesn't start at low.
+func rolls(t *testing.T, low map[int]int, results map[int]int) roller {
+	return func(from, high int) int {
+		if from != low[high] {
+			t.Errorf("roll up to %d starts at %d, want %d", high, from, low[high])
+		}
+		return results[high]
+	}
+}
+
+func TestRoller_Hits(t *testing.T) {
+	for _, tt := range []struct {
+		attack, defense int
+		want            bool
+	}{
+		{0, 0, true},  // 3 against 2
+		{0, 1, false}, // 3 against 3
+		{4, 5, false}, // 7 against 7
+		{5, 5, true},  // 8 against 7
+		{5, 7, false}, // 8 against 9
+	} {
+		roll := rolls(t, nil, map[int]int{5: tt.attack, 7: tt.defense})
+		if got := roll.hits(Stats{Attack: 5}, Stats{Defense: 7}); got != tt.want {
+			t.Errorf("rolls %d against %d: hit is %v, want %v", tt.attack, tt.defense, got, tt.want)
+		}
+	}
+}
+
+func TestRoller_Damage(t *testing.T) {
+	for _, tt := range []struct{ strength, armor, want int }{{5, 0, 5}, {5, 3, 2}, {3, 3, 0}, {1, 7, 0}} {
+		roll := rolls(t, map[int]int{5: 1}, map[int]int{5: tt.strength, 7: tt.armor})
+		// Attack and defense don't matter.
+		if got := roll.damage(Stats{Strength: 5, Attack: 99}, Stats{Armor: 7, Defense: 98}); got != tt.want {
+			t.Errorf("strength %d against armor %d does %d, want %d", tt.strength, tt.armor, got, tt.want)
+		}
+	}
+	if got := roller(randomRoll).damage(Stats{}, Stats{}); got != 1 {
+		t.Errorf("no strength does %d, want 1", got)
+	}
+}
+
+func TestRandomRoll_CoversTheWholeRange(t *testing.T) {
+	for _, low := range []int{0, 1} {
+		seen := map[int]bool{}
+		for range 1000 {
+			seen[randomRoll(low, 3)] = true
+		}
+		if len(seen) != 4-low || !seen[low] || !seen[3] {
+			t.Errorf("rolled %v, want %d to 3", seen, low)
+		}
+	}
+}
+
+func TestFight_BlockedAttacksDoNoDamage(t *testing.T) {
+	a := adventurerOn(image.Pt(5, 5))
+	a.Entity.Stats = fighter(10, 0).Stats
+	a.Health, a.AttackSpeed = 100, AttackNormal
+	enemy := testEnemies(100, image.Pt(6, 5))[0]
+	enemy.Defense = 1
+	_, b := fightNow(a, nil, []*Enemy{enemy})
+	if enemy.hurt != 0 || b.army.strikes != 3 || b.army.hits != 0 || b.army.damage != 0 {
+		t.Errorf("enemy lost %d to %+v, want 3 blocked attacks", enemy.hurt, b.army)
+	}
+	// The enemy still hits, as the adventurer has no defense.
+	if a.hurt != 1 || b.enemies.hits != 1 {
+		t.Errorf("adventurer lost %d, want 1", a.hurt)
+	}
+}
+
+func TestClink_OnlyWhenArmorStopsAHit(t *testing.T) {
+	for name, tt := range map[string]struct {
+		defense, armor int
+		want           bool
+	}{"hurt": {0, 1, false}, "stopped": {0, 2, true}, "blocked": {1, 2, false}} {
+		a := adventurerOn(image.Pt(5, 5))
+		a.Entity.Stats = fighter(2, 0).Stats
+		a.Health = 100
+		enemy := testEnemies(100, image.Pt(6, 5))[0]
+		enemy.Defense, enemy.Armor = tt.defense, tt.armor
+		fightNow(a, nil, []*Enemy{enemy})
+		shown := 0
+		for tick := range phases[PhaseCombat].ticks {
+			enemy.Animate()
+			a.Animate()
+			if spots := clinkSpots([]occupant{a, enemy}); len(spots) > 0 {
+				shown++
+				if tick < attackTicks || enemy.anim == hurtAnimation || a.scene.clinkTicks > 0 {
+					t.Fatalf("%s: clink at the wrong time or place", name)
+				}
+			}
+		}
+		if want := map[bool]int{true: clinkDuration}[tt.want]; shown != want {
+			t.Errorf("%s: clink shows for %d ticks, want %d", name, shown, want)
+		}
+	}
+}
+
+func TestClinkSpots_DontOverlap(t *testing.T) {
+	var members []occupant
+	for _, e := range testEnemies(10, image.Pt(5, 5), image.Pt(6, 5), image.Pt(6, 5), image.Pt(7, 5), image.Pt(0, 5), image.Pt(14, 5)) {
+		e.scene.clinkTicks = 1
+		members = append(members, e)
+	}
+	spots := clinkSpots(members)
+	for i, spot := range spots {
+		if !spot.In(image.Rect(0, 0, screenWidth, screenHeight)) {
+			t.Errorf("clink %d is off the screen at %v", i, spot)
+		}
+		for _, other := range spots[:i] {
+			if spot.Overlaps(other) {
+				t.Errorf("clinks at %v and %v overlap", spot, other)
+			}
+		}
+	}
+}
+
+func TestFight_PositionsStayLocked(t *testing.T) {
+	// The first enemy falls to the first attack. The others are left to position 2, and
+	// the fallen one attacks only once.
+	units := armyOn(10, standingColumn(5, 5, 2)...)
+	enemies := testEnemies(100, standingColumn(6, 5, 2)...)
+	for _, u := range units {
+		u.AttackSpeed = AttackNormal
+	}
+	for _, e := range enemies {
+		e.AttackSpeed = AttackNormal
+	}
+	enemies[0].Health = 10
+	_, b := fightNow(adventurerOn(image.Pt(0, 0)), units, enemies)
+	if got := hurts(enemies); !slices.Equal(got, []int{10, 30}) {
+		t.Errorf("enemies lost %v, want 10 and 30", got)
+	}
+	if got := hurts(units); !slices.Equal(got, []int{1, 3}) {
+		t.Errorf("units lost %v, want 1 and 3", got)
+	}
+	if b.unrecruited.strikes != 4 {
+		t.Errorf("units attacked %d times, want 4", b.unrecruited.strikes)
+	}
+}
+
+func TestBattle_FightsShareTheAttacks(t *testing.T) {
+	// Three attacks go to the first, the second and the first enemy again.
+	a := adventurerOn(image.Pt(5, 5))
+	a.Entity.Stats = fighter(10, 0).Stats
+	a.Health, a.AttackSpeed = 100, AttackNormal
+	enemies := loneEnemies(100, image.Pt(4, 5), image.Pt(6, 5))
+	fightNow(a, nil, enemies)
+	if got := hurts(enemies); !slices.Equal(got, []int{20, 10}) {
+		t.Errorf("enemies lost %v, want 20 and 10", got)
+	}
+}

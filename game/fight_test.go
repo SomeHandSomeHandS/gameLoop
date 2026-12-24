@@ -36,7 +36,7 @@ func TestNewBattle_FindsEachArmyWithEachEnemyArmy(t *testing.T) {
 	left, right, behind, far := image.Pt(4, 5), image.Pt(6, 5), image.Pt(6, 6), image.Pt(12, 12)
 	enemies := testEnemies(100, left, right, behind, far)
 
-	b := newBattle(1, a, []*Unit{member, loner}, enemies)
+	b := newBattle(1, highRoll, a, []*Unit{member, loner}, enemies)
 	want := []struct {
 		side          *side
 		members, foes int
@@ -68,10 +68,9 @@ func TestBattle_RunsUpToThreeFightsAtOnce(t *testing.T) {
 		if len(b.fought) != fights || b.rounds != rounds || len(b.waiting) != 0 {
 			t.Errorf("%d fights: %d fought in %d rounds, want %d rounds", fights, len(b.fought), b.rounds, rounds)
 		}
-		for _, e := range enemies {
-			if e.hurt != 10 {
-				t.Errorf("%d fights: enemy lost %d, want 10", fights, e.hurt)
-			}
+		// Every enemy attacks once, for 1 damage.
+		if a.hurt != fights {
+			t.Errorf("%d fights: adventurer lost %d, want %d", fights, a.hurt, fights)
 		}
 	}
 }
@@ -79,7 +78,7 @@ func TestBattle_RunsUpToThreeFightsAtOnce(t *testing.T) {
 func TestNextRound_PicksAgainFromValidFights(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
 	enemies := loneEnemies(100, around(image.Pt(5, 5), 6)...)
-	b := newBattle(1, a, nil, enemies)
+	b := newBattle(1, highRoll, a, nil, enemies)
 
 	round, rest := nextRound(b.waiting)
 	if !slices.Equal(round, b.waiting[:3]) || !slices.Equal(rest, b.waiting[3:]) {
@@ -97,6 +96,7 @@ func TestBattle_SkipsFightsWithDefeatedEnemies(t *testing.T) {
 	// The army defeats all three in the first round, so the others' fights are off.
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(50, 0).Stats
+	a.Health, a.AttackSpeed = 100, AttackNormal
 	loner := NewUnit(fighter(50, 0), image.Pt(5, 5))
 	left, b := fightNow(a, []*Unit{loner}, loneEnemies(30, around(image.Pt(5, 5), 3)...))
 	if len(left) != 0 || len(b.fought) != 3 || b.rounds != 1 || b.unrecruited.damage != 0 {
@@ -116,6 +116,7 @@ func TestBattle_FallenDontFightInTheNextRound(t *testing.T) {
 
 func TestTurn_FallenUnitsLeaveTheMap(t *testing.T) {
 	g := newTestGame(t)
+	g.enemies[0].Strength, g.enemies[0].Attack = 99, 99
 	u := g.units[0]
 	u.x, u.y = unitPosition(g.enemies[0].on.Add(image.Pt(1, 0)))
 	u.from = g.enemies[0].on.Add(image.Pt(1, 0))
@@ -134,6 +135,7 @@ func TestTurn_FallenUnitsLeaveTheMap(t *testing.T) {
 
 func TestTurn_RetryAfterTheAdventurerFalls(t *testing.T) {
 	g := newTestGame(t)
+	g.enemies[0].Strength, g.enemies[0].Attack = 99, 99
 	level := g.levels.current
 	g.player.x, g.player.y = unitPosition(g.enemies[0].on.Add(image.Pt(1, 0)))
 	g.player.hurt = g.player.Health - 1
@@ -168,6 +170,7 @@ func TestBattle_Title(t *testing.T) {
 
 func TestTurn_FindsFightsAtTheEndOfMain(t *testing.T) {
 	g := newTestGame(t)
+	g.enemies[0].Health = 1000
 	for turn := 1; turn <= 3; turn++ {
 		playUntil(t, g, PhaseMain)
 		if g.phases.number() != turn {
