@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"math"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -111,6 +112,62 @@ func TestArmy_FasterUnitsRunSteadily(t *testing.T) {
 				t.Fatalf("%v: unit stopped at tick %d while the adventurer was walking", command, tick)
 			}
 		}
+	}
+}
+
+func TestArmy_MovesAtSlowestSpeed(t *testing.T) {
+	r := NewRoute(testLevel([]image.Point{{X: 14, Y: 7}}))
+	for _, command := range []Command{CommandFollowBehind, CommandFollowInFront, CommandMarch} {
+		a := adventurerOn(image.Pt(12, 7))
+		slow, fast := testEntity, testEntity
+		slow.Speed, fast.Speed = 0.5, 2
+		// The slowest is neither first nor last, so that the order doesn't matter.
+		units := []*Unit{
+			NewUnit(fast, image.Pt(9, 7)),
+			NewUnit(slow, image.Pt(9, 8)),
+			NewUnit(fast, image.Pt(9, 6)),
+		}
+		loner := NewUnit(fast, image.Pt(2, 7))
+		a.Recruit(units)
+		a.Command(command)
+		for range 10 {
+			before := make([][2]float64, len(units))
+			for i, u := range units {
+				before[i] = [2]float64{u.x, u.y}
+			}
+			a.LeadArmy(r, r)
+			for i, u := range units {
+				moved := math.Abs(u.x-before[i][0]) + math.Abs(u.y-before[i][1])
+				if moved != slow.Speed {
+					t.Fatalf("%v: unit %d moved %v, want %v", command, i, moved, slow.Speed)
+				}
+			}
+		}
+
+		// A unit outside the army keeps its own speed.
+		x := loner.x
+		loner.Update(r)
+		if loner.x-x != fast.Speed {
+			t.Errorf("%v: unrecruited unit moved %v, want %v", command, loner.x-x, fast.Speed)
+		}
+	}
+}
+
+func TestArmy_CombinedWeight(t *testing.T) {
+	a := adventurerOn(image.Pt(5, 5))
+	a.Weight = 100
+	if got := a.army.weight(); got != 0 {
+		t.Errorf("empty army weighs %v, want 0", got)
+	}
+	light, heavy := testEntity, testEntity
+	light.Weight, heavy.Weight = 0.75, 2.75
+	a.Recruit([]*Unit{
+		NewUnit(light, image.Pt(5, 6)),
+		NewUnit(heavy, image.Pt(5, 7)),
+		NewUnit(heavy, image.Pt(14, 14)), // out of reach
+	})
+	if got := a.army.weight(); got != 3.5 {
+		t.Errorf("army weighs %v, want 3.5", got)
 	}
 }
 
