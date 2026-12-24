@@ -32,6 +32,9 @@ type Game struct {
 
 	entities *Entities
 
+	// phases runs only while playing, and carries on across map changes.
+	phases PhaseLoop
+
 	mode          Mode
 	gameOverCount int
 
@@ -162,6 +165,7 @@ func (g *Game) Update() error {
 			}
 		}
 		g.crowd.arrange()
+		g.phases.Update()
 
 	case ModeGameOver:
 		return ebiten.Termination
@@ -180,7 +184,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		m.entity().Draw(screen)
 	}
 
-	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\n%v", ebiten.ActualTPS(), &g.player.army))
+	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\nPhase: %v\n%v", ebiten.ActualTPS(), g.phases.current, &g.player.army))
 }
 
 // drawArmyMark underlines a unit that has been recruited.
