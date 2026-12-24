@@ -55,6 +55,11 @@ func TestBoss_HitFromAroundBothTiles(t *testing.T) {
 	}
 }
 
+// mostUnits returns how many of the start unit the friendly cap leaves room for.
+func mostUnits(g *Game) int {
+	return (friendlyCap - g.player.Size.count()) / g.entities.units[startUnit].Size.count()
+}
+
 func TestBoss_WavesFightUntilHeIsDefeated(t *testing.T) {
 	g := newBossGame(t)
 	first, waveTurns := len(g.units), g.levels.current.WaveTurns
@@ -67,8 +72,9 @@ func TestBoss_WavesFightUntilHeIsDefeated(t *testing.T) {
 		hurt := g.boss.hurt
 		playUntil(t, g, PhaseSecond)
 		most = max(most, g.boss.hurt-hurt)
-		if waves := 1 + g.phases.turn/waveTurns; len(g.units) != waves*first {
-			t.Fatalf("turn %d: got %d units, want %d waves of %d", g.phases.turn, len(g.units), waves, first)
+		waves := 1 + g.phases.turn/waveTurns
+		if want := min(waves*first, mostUnits(g)); len(g.units) != want {
+			t.Fatalf("turn %d: got %d units, want %d", g.phases.turn, len(g.units), want)
 		}
 		playUntil(t, g, PhaseStart)
 	}
@@ -94,10 +100,16 @@ func TestBoss_WavesFightUntilHeIsDefeated(t *testing.T) {
 
 func TestSendWave_SkipsFullStarts(t *testing.T) {
 	g := newBossGame(t)
-	for range 5 {
+	// Very small units fill the start tiles before they get to the friendly cap.
+	small := g.entities.units[startUnit]
+	small.Size = SizeVerySmall
+	g.entities.units[startUnit] = small
+	g.levels.current.Starts = g.levels.current.Starts[:1]
+	g.startLevel()
+	for range 10 {
 		g.sendWave()
 	}
-	if got, want := len(g.units), defaultCapacity*len(g.levels.current.Starts); got != want {
+	if got, want := len(g.units), int(defaultCapacity/SizeVerySmall.space()); got != want {
 		t.Fatalf("got %d units, want %d", got, want)
 	}
 }
