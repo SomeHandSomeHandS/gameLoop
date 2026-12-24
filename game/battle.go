@@ -71,18 +71,21 @@ func (b *battle) foeSide(e *Enemy) *side {
 }
 
 // run plays all the fights, up to maxFights at once. The next ones are picked only
-// when the whole round is finished. Then it adds up the health of each side.
+// when the whole round is finished. Then it adds up the health of each side. All of
+// that happens at once, and the scenes show it afterwards.
 func (b *battle) run() {
+	var hits []hit
 	for {
 		var round []*fight
 		round, b.waiting = nextRound(b.waiting)
 		if len(round) == 0 {
 			break
 		}
-		runRound(round)
+		hits = append(hits, runRound(round)...)
 		b.fought = append(b.fought, round...)
 		b.rounds++
 	}
+	setScenes(b.turn, hits)
 
 	for _, m := range b.friends {
 		b.army.add(m.entity())

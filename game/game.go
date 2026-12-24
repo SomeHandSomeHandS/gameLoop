@@ -112,12 +112,25 @@ func NewGame() (*Game, error) {
 	return g, nil
 }
 
+// nextLevel goes to the next map, if there is one and the adventurer hasn't just fallen.
+func (g *Game) nextLevel() {
+	if g.player.healthLeft() <= 0 {
+		return
+	}
+	previous := g.levels.current
+	g.levels.setLevel()
+	if g.levels.current != previous {
+		g.startLevel()
+	}
+}
+
 // startLevel puts new units and enemies on the current level and starts over
 // from the start phase. The adventurer leaves its army behind on the last level.
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
 	g.ground = NewGround(g.levels.current)
 	g.player.army = Army{}
+	g.player.scene = scene{}
 	g.phases = PhaseLoop{}
 	g.battle = nil
 	g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
@@ -214,12 +227,7 @@ func (g *Game) Update() error {
 		}
 
 		if g.isKeyJustPressed() {
-			// update game state and layers
-			previous := g.levels.current
-			g.levels.setLevel()
-			if g.levels.current != previous {
-				g.startLevel()
-			}
+			g.nextLevel()
 		}
 		if tile, ok := blockedTileClick(); ok {
 			g.toggleBlocked(tile)
@@ -267,10 +275,15 @@ func (g *Game) playTick(o Orders) {
 			g.player.Command(o.command)
 		}
 	}
-	// All the fights are over in the first tick, however long the phase is.
-	if g.phases.current == PhaseCombat && g.phases.starting() && g.battle != nil {
-		g.battle.run()
-		g.removeDefeated()
+	// All the fights are over in the first tick, however long the phase is. The rest of it
+	// shows them, so whoever fell stays on the map until the end.
+	if g.phases.current == PhaseCombat && g.battle != nil {
+		if g.phases.starting() {
+			g.battle.run()
+		}
+		if g.phases.ticksLeft() == 1 {
+			g.removeDefeated()
+		}
 	}
 	g.crowd.arrange()
 	g.phases.Update()
@@ -345,7 +358,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		e := m.entity()
 		if _, ok := m.(*Enemy); ok {
 			drawHealthBar(screen, e, enemyColor)
-		} else if e.hurt > 0 {
+		} else if e.shownHealth() < e.Health {
 			drawHealthBar(screen, e, armyColor)
 		}
 	}
@@ -370,14 +383,17 @@ var (
 	enemyColor = color.RGBA{R: 220, G: 40, B: 40, A: 255}
 )
 
-// drawHealthBar shows over an entity's head how much of its health is left.
+// drawHealthBar shows over an entity's head how much of its health is left, if any.
 func drawHealthBar(screen *ebiten.Image, e *Entity, c color.Color) {
+	if e.shownHealth() <= 0 {
+		return
+	}
 	// plume is how far a helmet's plume can stick out above the body.
 	const height, plume = 3, 3
 	width := float32(16 * e.Size.scale())
 	x, y := e.drawnFeet()
 	left, top := float32(x)-width/2, float32(y-(bodyUp+plume)*e.Size.scale())-height-1
-	full := width * float32(e.healthLeft()) / float32(e.Health)
+	full := width * float32(e.shownHealth()) / float32(e.Health)
 	vector.FillRect(screen, left, top, width, height, color.RGBA{A: 255}, false)
 	vector.FillRect(screen, left, top, full, height, c, false)
 }
