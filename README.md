@@ -48,7 +48,7 @@ begins with the first press and starts over when the map changes.
 | Start | 5 | Nothing yet |
 | Standby | 180 | Recruit units and command the army |
 | Main | 120 | The adventurer and all units move |
-| Combat | 5 | Nothing yet |
+| Combat | 5 | The adventurer and its army hit enemies next to them |
 | Second | 5 | Nothing yet |
 | End | 5 | Nothing yet |
 
@@ -59,6 +59,19 @@ In one main phase, everyone can move 2 tiles for each point of speed, rounded do
 whole tiles, but at least 1. An army counts with the speed of its slowest unit. The 2
 is `tilesPerSpeed` in `game/phase.go`. Units always end the phase on a whole tile, so
 they don't set off when there is too little time left to get to the next one.
+
+### Combat
+
+The adventurer and each unit in its army hit once per combat phase, if an enemy is on
+one of the 8 tiles around theirs. With several in reach, they hit the one with the
+least health left. Units that nobody has recruited don't fight.
+
+A hit takes `strength + attack` of the attacker minus `armor + defense` of the enemy
+from its health, but at least 1. The rule is `damage` in `game/combat.go`. An enemy
+without health is gone.
+
+Enemies have a red line and a health bar. They stand still and don't hit back yet, and
+nobody can walk onto their tile.
 
 ## Maps
 
@@ -95,6 +108,9 @@ These fields in a map file set where units walk. All of them are optional.
 | --- | --- |
 | `starts` | Sprite path tiles where units set off, one each, such as `{"x": 0, "y": 3}` |
 | `ends` | Sprite path tiles where units can finish; each unit heads for the nearest one it can reach |
+
+`enemies` works the same way: it lists the traversable tiles that enemies stand on,
+one each, but not on a start point.
 
 Positions count from 0 at the top left. To change the route from code while a
 level is running, call `SetBlocked` or `SetEnds` on the game's `Route`; units
@@ -149,9 +165,10 @@ Units keep to the sprite path, except when following: then they cross any
 of the adventurer can't be walked on or is full, a unit goes to the nearest free tile. Told to
 march, units on the grass return to the path first.
 
-`entities.json` lists the kinds of entity, under `adventurers` and `armyUnits`. You
-play the adventurer named `Hero`, and every start point gets the unit named `Walker`;
-the two names are set in `game/entity.go`.
+`entities.json` lists the kinds of entity, under `adventurers`, `armyUnits` and
+`enemies`. You play the adventurer named `Hero`, every start point gets the unit named
+`Walker`, and every enemy is the one named `Dummy`; the names are set in
+`game/entity.go`.
 
 | Field | Meaning |
 | --- | --- |
@@ -164,8 +181,8 @@ the two names are set in `game/entity.go`.
 | `weight` | Optional, more than 0. Without it, the entity gets the base weight for its size |
 
 `size` also sets how much of a tile the entity takes up; see [Full tiles](#full-tiles).
-Only `speed` and `size` change the game so far. The others are loaded, but nothing
-uses them yet.
+`health`, `armor`, `defense`, `strength` and `attack` decide [combat](#combat). The
+weight is loaded and shown, but nothing uses it yet.
 
 The base weights start out the same as the space each size takes up, but are set
 separately in `game/entity.go`:

@@ -1,6 +1,9 @@
 package game
 
-import "image"
+import (
+	"image"
+	"slices"
+)
 
 // Crowd is everyone on the map. It limits how many entities can be on a tile at
 // once: their sizes together can't take up more than the tile's capacity.
@@ -9,7 +12,7 @@ type Crowd struct {
 	members []occupant
 }
 
-// occupant is an Adventurer or a Unit.
+// occupant is an Adventurer, a Unit or an Enemy.
 type occupant interface {
 	entity() *Entity
 	// occupied returns the tiles that it takes up space on. The two can be the same.
@@ -29,6 +32,30 @@ func NewCrowd(board *Board, adventurer *Adventurer, units []*Unit) *Crowd {
 		m.entity().crowd = c
 	}
 	return c
+}
+
+// addEnemies puts enemies in the crowd too.
+func (c *Crowd) addEnemies(enemies []*Enemy) {
+	for _, e := range enemies {
+		c.members = append(c.members, e)
+		e.crowd = c
+	}
+}
+
+// removeDefeated takes out the enemies that have no health left.
+func (c *Crowd) removeDefeated() {
+	c.members = slices.DeleteFunc(c.members, func(m occupant) bool {
+		e, ok := m.(*Enemy)
+		return ok && e.healthLeft() <= 0
+	})
+}
+
+// enemyOn reports whether an enemy holds p.
+func (c *Crowd) enemyOn(p image.Point) bool {
+	return slices.ContainsFunc(c.members, func(m occupant) bool {
+		e, ok := m.(*Enemy)
+		return ok && e.on == p
+	})
 }
 
 // used returns how much space is taken on each tile, leaving out one entity. With
@@ -51,7 +78,7 @@ func (c *Crowd) used(except *Entity, standingOnly bool) [tilesPerLayer]float64 {
 }
 
 // fullTiles reports for each tile whether e doesn't fit on it. With standingOnly
-// it counts only entities that are standing still.
+// it counts only entities that are standing still. Nobody fits on an enemy's tile.
 func (e *Entity) fullTiles(standingOnly bool) [tilesPerLayer]bool {
 	var full [tilesPerLayer]bool
 	if e.crowd == nil {
@@ -59,6 +86,11 @@ func (e *Entity) fullTiles(standingOnly bool) [tilesPerLayer]bool {
 	}
 	for i, used := range e.crowd.used(e, standingOnly) {
 		full[i] = used+e.Size.space() > e.crowd.board.tiles[i].Capacity
+	}
+	for _, m := range e.crowd.members {
+		if enemy, ok := m.(*Enemy); ok {
+			full[tileIndex(enemy.on)] = true
+		}
 	}
 	return full
 }

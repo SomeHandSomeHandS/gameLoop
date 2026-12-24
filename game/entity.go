@@ -19,6 +19,7 @@ const (
 	// These are the entities that the game puts on the map.
 	playerAdventurer = "Hero"
 	startUnit        = "Walker"
+	levelEnemy       = "Dummy"
 )
 
 // Size is how big an entity is.
@@ -81,8 +82,7 @@ func (s Size) baseWeight() float64 {
 	return sizes[s].weight
 }
 
-// Stats are what an entity is capable of. Only Speed and Size affect the
-// game so far.
+// Stats are what an entity is capable of.
 type Stats struct {
 	Health  int `json:"health"`
 	Armor   int `json:"armor"`
@@ -96,13 +96,16 @@ type Stats struct {
 	Weight float64 `json:"weight"`
 }
 
-// Entity is a character on the map: an Adventurer or a Unit. Each one holds its
+// Entity is a character on the map: an Adventurer, a Unit or an Enemy. Each one holds its
 // own copy, so changing one's stats leaves the others alone.
 type Entity struct {
 	Name string `json:"name"`
 	Stats
 
 	sprites *Sprites
+
+	// hurt is how much of its health it has lost.
+	hurt int
 
 	// crowd is everyone that the entity shares the map's tiles with. Without one,
 	// there is always room.
@@ -139,6 +142,11 @@ func (e Entity) placedAt(x, y float64) Entity {
 	e.tilesLeft = math.Inf(1)
 	e.anim, e.tick = idleAnimation, 0
 	return e
+}
+
+// healthLeft returns the health that the entity still has.
+func (e *Entity) healthLeft() int {
+	return e.Health - e.hurt
 }
 
 // feet returns where the entity stands, in screen pixels.
@@ -197,9 +205,10 @@ func (e *Entity) Draw(screen *ebiten.Image) {
 type Entities struct {
 	adventurers map[string]Entity
 	units       map[string]Entity
+	enemies     map[string]Entity
 }
 
-// loadEntities reads the adventurers and army units with their sprite sheets.
+// loadEntities reads the adventurers, army units and enemies with their sprite sheets.
 // Sprite sheet paths are relative to the file.
 func loadEntities(path string) (*Entities, error) {
 	data, err := os.ReadFile(path)
@@ -210,6 +219,7 @@ func loadEntities(path string) (*Entities, error) {
 	var file struct {
 		Adventurers []entityEntry `json:"adventurers"`
 		ArmyUnits   []entityEntry `json:"armyUnits"`
+		Enemies     []entityEntry `json:"enemies"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	// Catch misspelled stats, which would otherwise be left at 0.
@@ -224,6 +234,9 @@ func loadEntities(path string) (*Entities, error) {
 	}
 	if entities.units, err = buildEntities(file.ArmyUnits, filepath.Dir(path), startUnit); err != nil {
 		return nil, fmt.Errorf("invalid army units in %q: %w", path, err)
+	}
+	if entities.enemies, err = buildEntities(file.Enemies, filepath.Dir(path), levelEnemy); err != nil {
+		return nil, fmt.Errorf("invalid enemies in %q: %w", path, err)
 	}
 	return entities, nil
 }

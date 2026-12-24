@@ -45,8 +45,10 @@ func (a *Adventurer) Walk(dir Dir, walking bool) {
 	a.y = min(max(a.y, bodyUp*scale-feetY), screenHeight-feetY)
 
 	if a.tile() != tile && !a.fits(a.tile()) {
+		// The army can make room on a full tile, but not on an enemy's.
+		a.waiting = !a.crowd.enemyOn(a.tile())
 		a.x, a.y = x, y
-		a.moving, a.waiting = false, true
+		a.moving = false
 	}
 	a.tilesLeft -= (math.Abs(a.x-x) + math.Abs(a.y-y)) / tileSize
 }

@@ -33,6 +33,9 @@ type Level struct {
 	Starts []image.Point `json:"starts"`
 	Ends   []image.Point `json:"ends"`
 
+	// Enemies are the tiles that enemies stand on, one each.
+	Enemies []image.Point `json:"enemies"`
+
 	// board is built from the layers when the level loads.
 	board *Board
 }
@@ -107,6 +110,14 @@ func (l *Level) init(set TileSet) error {
 		}
 		if !board.SpritePath(p) {
 			return fmt.Errorf("start or end point %v is not on a sprite path", p)
+		}
+	}
+	for i, p := range l.Enemies {
+		if !board.Traversable(p) {
+			return fmt.Errorf("enemy at %v is not on a traversable tile", p)
+		}
+		if slices.Contains(l.Starts, p) || slices.Contains(l.Enemies[:i], p) {
+			return fmt.Errorf("enemy at %v is on a start point or another enemy", p)
 		}
 	}
 	return nil

@@ -24,5 +24,18 @@
             "attack": 5,
             "size": "medium"
         }
+    ],
+    "enemies": [
+        {
+            "name": "Dummy",
+            "spriteSheet": "adventurer_sprite_sheet_v1.1.png",
+            "health": 30,
+            "armor": 2,
+            "defense": 2,
+            "speed": 1,
+            "strength": 5,
+            "attack": 5,
+            "size": "medium"
+        }
     ]
 }
