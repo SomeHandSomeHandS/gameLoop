@@ -21,6 +21,7 @@ type fight struct {
 
 // hit is what one hit comes to, before anyone loses health.
 type hit struct {
+	attacker ranked
 	// by is the line in the battle stats that the damage counts for.
 	by     *side
 	target *Entity
@@ -51,7 +52,7 @@ func volley(by *side, attackers, targets []ranked) []hit {
 			continue
 		}
 		if target := opponent(a.position, targets); target != nil {
-			hits = append(hits, hit{by, target, damage(a.entity().Stats, target.Stats)})
+			hits = append(hits, hit{a, by, target, damage(a.entity().Stats, target.Stats)})
 		}
 	}
 	return hits
@@ -74,8 +75,9 @@ func nextRound(waiting []*fight) (round, rest []*fight) {
 }
 
 // runRound runs the fights at the same time, each in its own goroutine. Once all are
-// finished, everyone who was hit loses health, in the order of the fights.
-func runRound(round []*fight) {
+// finished, everyone who was hit loses health, in the order of the fights. It returns
+// all the hits, with the damage they really did.
+func runRound(round []*fight) []hit {
 	reports := make([][]hit, len(round))
 	var wg sync.WaitGroup
 	for i, f := range round {
@@ -86,9 +88,10 @@ func runRound(round []*fight) {
 		}()
 	}
 	wg.Wait()
-	for _, hits := range reports {
-		for _, h := range hits {
-			h.by.damage += h.target.lose(h.damage)
-		}
+	landed := slices.Concat(reports...)
+	for i, h := range landed {
+		landed[i].damage = h.target.lose(h.damage)
+		h.by.damage += landed[i].damage
 	}
+	return landed
 }

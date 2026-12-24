@@ -101,11 +101,16 @@ time, so even someone who falls hits back.
 
 A hit takes `strength + attack` of the attacker minus `armor + defense` of the target
 from its health, but at least 1. The rule is `damage` in `game/combat.go`. Enemies and
-units without health are gone. If the adventurer falls, the level stops, and Space
+units without health are gone at the end of the phase. If the adventurer falls, the level stops, and Space
 starts it over with full health. Nothing else heals anyone.
 
-The fights are over at the start of the phase, and the rest of it shows the battle stats,
-if there was an enemy on the map. The first line has the turn and how many fights there
+The fights are decided at the start of the phase, and the rest of it shows them. Everyone
+who fought turns to their opponent and attacks once, all at the same time. Then those who
+were hit flinch, or fall and stay down until the end of the phase. That is also when their
+health bars drop. Someone in several fights still attacks and flinches only once. This is in
+`game/scene.go`, and doesn't change who hits whom.
+
+The battle stats show during that time, if there was an enemy on the map. The first line has the turn and how many fights there
 were:
 
 | Line | Who it adds up |
@@ -281,8 +286,16 @@ separately in `game/entity.go`:
 | `very large` | 2.75 |
 
 Every sheet needs the same layout as `adventurer_sprite_sheet_v1.1.png`: 32 by 32
-frames facing right, with 13 standing frames in the first row and 8 running frames
-in the second.
+frames facing right, in these rows. The game doesn't start if a sheet is too small for them.
+
+| Row | Frames | Animation |
+| --- | --- | --- |
+| 1 | 13 | Standing |
+| 2 | 8 | Running |
+| 3, 4, 5 | 10 each | Three attacks, which take turns |
+| 6 | 6 | Jumping, not used yet |
+| 7 | 4 | Hurt |
+| 8 | 7 | Falling. The last frame stays |
 
 ## Tests
 

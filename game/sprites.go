@@ -21,7 +21,20 @@ type animation struct {
 var (
 	idleAnimation = animation{row: 0, frames: 13, ticksPerFrame: 8}
 	runAnimation  = animation{row: 1, frames: 8, ticksPerFrame: 6}
+
+	// These play once, in the combat phase. An attack and a fall together have to fit
+	// in it.
+	attackAnimations = [...]animation{
+		{row: 2, frames: 10, ticksPerFrame: 4},
+		{row: 3, frames: 10, ticksPerFrame: 4},
+		{row: 4, frames: 10, ticksPerFrame: 4},
+	}
+	hurtAnimation = animation{row: 6, frames: 4, ticksPerFrame: 6}
+	fallAnimation = animation{row: 7, frames: 7, ticksPerFrame: 8}
 )
+
+// usedAnimations are all the animations that every sprite sheet needs.
+var usedAnimations = append(attackAnimations[:], idleAnimation, runAnimation, hurtAnimation, fallAnimation)
 
 // bodyWidth is twice the distance from a frame's left edge to the middle of the
 // entity's body, which sits left of the frame's center. Mirroring across it
@@ -35,6 +48,11 @@ const standingWidth = 16
 // back to the first frame at the end of the row.
 func (a animation) frameAt(tick int) int {
 	return tick / a.ticksPerFrame % a.frames
+}
+
+// ticks returns how long it takes to play the animation once.
+func (a animation) ticks() int {
+	return a.frames * a.ticksPerFrame
 }
 
 // Sprites is one entity's sprite sheet. All sheets share the same layout,
@@ -55,7 +73,7 @@ func loadSprites(path string) (*Sprites, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode sprite sheet %q: %w", path, err)
 	}
-	for _, a := range []animation{idleAnimation, runAnimation} {
+	for _, a := range usedAnimations {
 		width, height := a.frames*spriteSize, (a.row+1)*spriteSize
 		if size := img.Bounds().Size(); size.X < width || size.Y < height {
 			return nil, fmt.Errorf("sprite sheet %q is %dx%d, want at least %dx%d for row %d", path, size.X, size.Y, width, height, a.row)

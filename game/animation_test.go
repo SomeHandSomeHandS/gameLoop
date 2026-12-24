@@ -21,7 +21,7 @@ func TestFramesMatchSpriteSheet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, a := range []animation{idleAnimation, runAnimation} {
+	for _, a := range usedAnimations {
 		for col := 0; col < a.frames; col++ {
 			want := image.Rect(col*32, a.row*32, (col+1)*32, (a.row+1)*32)
 			if got := s.frame(a.row, col).Bounds(); got != want {

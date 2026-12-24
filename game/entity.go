@@ -138,6 +138,9 @@ type Entity struct {
 
 	anim animation
 	tick int
+
+	// scene is what is left to play of the entity's part in a battle.
+	scene scene
 }
 
 // placedAt returns a copy of the entity at x, y, standing idle.
@@ -148,6 +151,7 @@ func (e Entity) placedAt(x, y float64) Entity {
 	e.moving = false
 	e.tilesLeft = math.Inf(1)
 	e.anim, e.tick = idleAnimation, 0
+	e.scene = scene{}
 	return e
 }
 
@@ -186,8 +190,11 @@ func (e *Entity) entity() *Entity {
 }
 
 // Animate advances the animation by one tick, starting over from the first frame
-// when the entity starts or stops moving.
+// when the entity starts or stops moving. A scene comes before standing and moving.
 func (e *Entity) Animate() {
+	if e.playScene() {
+		return
+	}
 	anim := idleAnimation
 	if e.moving {
 		anim = runAnimation
@@ -204,7 +211,11 @@ func (e *Entity) Animate() {
 // smaller entities keep their feet in the same place.
 func (e *Entity) Draw(screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
-	if e.facing == DirLeft {
+	facing := e.facing
+	if len(e.scene.anims) > 0 {
+		facing = e.scene.facing
+	}
+	if facing == DirLeft {
 		op.GeoM.Scale(-1, 1)
 		op.GeoM.Translate(bodyWidth, 0)
 	}
