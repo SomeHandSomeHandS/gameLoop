@@ -55,8 +55,8 @@ func TestOpponent(t *testing.T) {
 				e.hurt = 10
 			}
 		}
-		got := opponent(tt.position, ranks)
-		if tt.want == 0 && got != nil || tt.want > 0 && got != &enemies[tt.want-1].Entity {
+		got, ok := opponent(tt.position, ranks)
+		if ok != (tt.want > 0) || got.position != tt.want {
 			t.Errorf("%s: position %d doesn't hit %d", tt.name, tt.position, tt.want)
 		}
 	}

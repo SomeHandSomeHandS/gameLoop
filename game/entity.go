@@ -133,10 +133,15 @@ func (s AttackSpeed) attacks() int {
 	return attackSpeeds[s].attacks
 }
 
+// pause is how many ticks someone with this speed takes from one attack to the next.
+func (s AttackSpeed) pause() int {
+	return combatSteps / s.attacks() * stepTicks
+}
+
 // attacksIn reports whether someone with this speed attacks in a step of combat. The
 // attacks are spread evenly, starting with the first step.
 func (s AttackSpeed) attacksIn(step int) bool {
-	return step%(combatSteps/s.attacks()) == 0
+	return step*stepTicks%s.pause() == 0
 }
 
 // Stats are what an entity is capable of.
@@ -165,6 +170,11 @@ type Entity struct {
 
 	// hurt is how much of its health it has lost.
 	hurt int
+	// down is how many ticks ago it lost the last of its health.
+	down int
+	// recovery is how many ticks it has to wait after an attack before the next one. It isn't
+	// used for the attacks of a battle, which come in fixed steps.
+	recovery int
 
 	// crowd is everyone that the entity shares the map's tiles with. Without one,
 	// there is always room.
@@ -184,7 +194,7 @@ type Entity struct {
 	// moving selects the run animation instead of the idle one.
 	moving bool
 
-	// tilesLeft is how many more tiles it can move in this main phase. It has no
+	// tilesLeft is how many more tiles a unit can move in this main phase. It has no
 	// limit until a main phase starts.
 	tilesLeft float64
 
@@ -263,11 +273,7 @@ func (e *Entity) Animate() {
 // smaller entities keep their feet in the same place.
 func (e *Entity) Draw(screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
-	facing := e.facing
-	if e.scene.playing {
-		facing = e.scene.facing
-	}
-	if facing == DirLeft {
+	if e.facing == DirLeft {
 		op.GeoM.Scale(-1, 1)
 		op.GeoM.Translate(bodyWidth, 0)
 	}

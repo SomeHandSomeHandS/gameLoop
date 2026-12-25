@@ -24,8 +24,9 @@ go run ./cmd
 
 | Input | On start | While playing |
 | --- | --- | --- |
-| Space, left click, tap, or gamepad A/B | Start | Switch to the next map, up to the last one |
-| Arrow keys (hold) | Nothing | Walk, in the main phase |
+| Space, tap, or gamepad A/B | Start | Switch to the next map, up to the last one |
+| Left click | Start | Attack the enemy at the mouse cursor; see [Attacking](#attacking) |
+| WASD or arrow keys (hold) | Nothing | Walk, in any phase |
 | R | Nothing | Recruit the units within 4 tiles, in the standby phase |
 | 1 | Nothing | Army follows behind the adventurer; all commands are for the standby phase |
 | 2 | Nothing | Army follows in front of the adventurer |
@@ -48,7 +49,7 @@ starts over at turn 1 when the map changes.
 | --- | --- | --- |
 | Start | 5 | Nothing yet |
 | Standby | 180 | Recruit units and command the army |
-| Main | 120 | The adventurer and all units move. At the very end, the game finds the fights for combat |
+| Main | 120 | All units move. At the very end, the game finds the fights for combat |
 | Combat | 240 | The fights happen, and the battle stats show |
 | Second | 5 | Nothing yet |
 | End | 5 | Nothing yet |
@@ -56,7 +57,10 @@ starts over at turn 1 when the map changes.
 There are 60 ticks a second. The lengths are set one by one in `game/phase.go`. Keys
 pressed in a phase that doesn't allow them do nothing.
 
-In one main phase, everyone can move 2 tiles for each point of speed, rounded down to
+The adventurer can walk and attack in every phase, as far as the player likes. Units keep to their
+phases: they catch up with it in the next main phase, unless they have another command.
+
+In one main phase, every unit can move 2 tiles for each point of speed, rounded down to
 whole tiles, but at least 1. An army counts with the speed of its slowest unit. The 2
 is `tilesPerSpeed` in `game/phase.go`. Units always end the phase on a whole tile, so
 they don't set off when there is too little time left to get to the next one.
@@ -73,6 +77,25 @@ same happens when the first marching units get to an end point next to an enemy.
 picks from the tiles that it has the speed and time left to get to: first those with the
 fewest others of its army, then the closest. One that can't get to any goes as close as it
 can on the path, and tries again in the next main phase.
+
+### Attacking
+
+The adventurer attacks only when the player clicks an enemy. A click counts if it is on an enemy, on
+its tile or on a tile next to it, and the adventurer stands on one of the 8 tiles around that
+enemy. Otherwise it does nothing, and starts no fight.
+
+The attack goes to the enemy closest to the mouse cursor. If two are equally close, it is the one with the
+lower position. Attack speed sets how long the adventurer has to wait before the next attack: 96 ticks for
+`slow`, 48 for `normal` and 32 for `fast`. A click before that is kept until then.
+In one combat phase, it can attack no more often than the table in [Combat](#combat) says. The rules
+are in `game/aim.go`.
+
+An attack outside the combat phase starts a skirmish, between the adventurer and the army of that
+enemy. Everyone in that army who stands next to the adventurer fights back, at their own attack speed and with
+the same rolls as in [combat](#combat). Nobody else takes part, not even the adventurer's own army.
+The skirmish goes on until the adventurer walks away from that army or one side has fallen. If it is still going
+when the combat phase begins, it becomes one of the fights there. The rules are in
+`game/skirmish.go`.
 
 ### Combat
 
@@ -104,10 +127,14 @@ When a fight starts, everyone who takes part locks onto the opponent with the sa
 that one isn't in the fight or has fallen, or their army is bigger, they take the closest
 position, and the lower one of two that are equally close. So with all of 5 against 3, positions
 3, 4 and 5 all attack position 3, and nobody attacks 4 and 5. The rules are in `game/ranks.go`.
-They keep that opponent until it falls. Then their attacks that are left go to the closest
+They keep that opponent until it falls, or is the adventurer and walks away. Then their attacks that are left go to the closest
 position still standing in the fight, by the same rule.
 
-Combat has 24 steps, and attack speed sets in which of them someone attacks:
+The adventurer attacks only by [clicks](#attacking), but enemies next to it attack it by themselves. It
+can walk up to a fight that is going on and join it with a click. Clicking an enemy that is in no fight
+starts a skirmish, in the combat phase too.
+
+Combat has 24 steps, and attack speed sets in which of them everyone else attacks:
 
 | `attackSpeed` | Attacks | Every |
 | --- | --- | --- |
@@ -118,7 +145,8 @@ Combat has 24 steps, and attack speed sets in which of them someone attacks:
 Everyone attacks in the first step. Attacks in the same step land at the same time, so whoever
 falls still gets in the attack of that step, but none after it. A step takes 8 ticks, and after the
 last one there are 48 more for those who fall at the end. These are `combatSteps` and
-`stepTicks` in `game/phase.go`. Someone next to two enemy
+`stepTicks` in `game/phase.go`. With more than 3 fights, each group of 3 gets
+its own 24 steps, so the phase takes longer. Someone next to two enemy
 armies is in two fights, and their attacks take turns between those.
 
 Each attack rolls anew for both sides:
@@ -135,16 +163,16 @@ A hit then rolls for damage, which is a roll from 1 to the attacker's `strength`
 from 0 to the target's `armor`. If nothing is left, the hit does no damage, and
 `*clink*` shows above the target for half a second. The rules are `hits` and `damage` in
 `game/combat.go`. Enemies and
-units without health are gone at the end of the phase. If the adventurer falls, the level stops, and Space
+units without health are gone at the end of the phase, or in a skirmish as soon as they are down. If the adventurer falls, the level stops, and Space
 starts it over with full health. Nothing else heals anyone.
 
-The fights are decided at the start of the phase, and the rest of it shows them. Everyone
-who fought turns to their opponent and attacks, each in their own steps. Those who
+Everyone who attacks turns to their opponent. Once the attack is over, those who
 were hurt flinch and their health bars drop, while those who blocked, or whose armor stopped the
-hit, stand still. Those who fall stay down until the end of the phase. This is in
+hit, stand still. Those who fall stay down until they are gone. This is in
 `game/scene.go`, and doesn't change who hits whom.
 
-The battle stats show during that time, if there was an enemy on the map. The first line has the turn and how many fights there
+The battle stats show during the combat phase, if there is an enemy on the map, in the half of the screen
+that the adventurer isn't in. The first line has the turn and how many fights there
 were:
 
 | Line | Who it adds up |

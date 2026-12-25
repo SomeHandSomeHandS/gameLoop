@@ -132,11 +132,10 @@ func TestClink_OnlyWhenArmorStopsAHit(t *testing.T) {
 		a.Health = 100
 		enemy := testEnemies(100, image.Pt(6, 5))[0]
 		enemy.Defense, enemy.Armor = tt.defense, tt.armor
-		fightNow(a, nil, []*Enemy{enemy})
+		playTick := liveFight(newBattle(1, highRoll, a, nil, []*Enemy{enemy}), a, enemy)
 		shown := 0
 		for tick := range phases[PhaseCombat].ticks {
-			enemy.Animate()
-			a.Animate()
+			playTick()
 			if spots := clinkSpots([]occupant{a, enemy}); len(spots) > 0 {
 				shown++
 				if tick < attackTicks || enemy.anim == hurtAnimation || a.scene.clinkTicks > 0 {
@@ -155,9 +154,10 @@ func TestClink_NotForHitsOnTheFallen(t *testing.T) {
 	// no damage, but the armor didn't stop it.
 	units := armyOn(10, image.Pt(5, 5), image.Pt(5, 5))
 	enemy := testEnemies(10, image.Pt(6, 5))[0]
-	fightNow(adventurerOn(image.Pt(0, 0)), units, []*Enemy{enemy})
+	a := adventurerOn(image.Pt(0, 0))
+	playTick := liveFight(newBattle(1, highRoll, a, units, []*Enemy{enemy}), a, enemy)
 	for range phases[PhaseCombat].ticks {
-		enemy.Animate()
+		playTick()
 		if enemy.scene.clinkTicks > 0 {
 			t.Fatal("clink above a fallen enemy")
 		}

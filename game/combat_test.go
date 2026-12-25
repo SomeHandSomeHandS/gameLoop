@@ -23,10 +23,63 @@ func testEnemies(health int, tiles ...image.Point) []*Enemy {
 func highRoll(_, high int) int { return high }
 
 // fightNow plays a whole battle with the best rolls, and returns the enemies that are left with its stats.
+// The adventurer attacks as often as it can, at the same times and with the same opponents
+// as a unit would.
 func fightNow(a *Adventurer, units []*Unit, enemies []*Enemy) ([]*Enemy, *battle) {
 	b := newBattle(1, highRoll, a, units, enemies)
-	b.run()
+	attack := likeUnit(b, a)
+	for b.startRound() {
+		for step := range combatSteps {
+			land(append(attack(step), b.play(step)...))
+		}
+	}
+	b.tally()
 	return standing(enemies), b
+}
+
+// likeUnit returns the attacks that the adventurer makes in each step if it attacks when, and
+// whom, a unit of its speed would.
+func likeUnit(b *battle, a *Adventurer) func(step int) []strike {
+	attacks, total := map[*fight]int{}, 0
+	return func(step int) []strike {
+		if !a.AttackSpeed.attacksIn(step) || total == a.AttackSpeed.attacks() || a.healthLeft() <= 0 {
+			return nil
+		}
+		var in *fight
+		var target ranked
+		for _, f := range b.round {
+			if f.side != &b.army || f.left(ranked{occupant: a}) || in != nil && attacks[f] >= attacks[in] {
+				continue
+			}
+			if foe, ok := opponent(1, f.foes); ok {
+				in, target = f, foe
+			}
+		}
+		if in == nil {
+			return nil
+		}
+		attacks[in]++
+		total++
+		return []strike{b.roll.strike(ranked{a, 1}, target, in.side)}
+	}
+}
+
+// liveFight returns a function that plays one tick of a battle, first the rules and then what
+// everyone shows.
+func liveFight(b *battle, a *Adventurer, others ...occupant) func() {
+	attack := likeUnit(b, a)
+	b.startRound()
+	tick := 0
+	return func() {
+		if step := tick / stepTicks; tick%stepTicks == 0 && step < combatSteps {
+			land(append(attack(step), b.play(step)...))
+		}
+		tick++
+		a.Animate()
+		for _, m := range others {
+			m.entity().Animate()
+		}
+	}
 }
 
 func TestFight_OnlyAdjacentTiles(t *testing.T) {
@@ -67,8 +120,14 @@ func TestFight_EveryUnit(t *testing.T) {
 func TestTurn_FightsInEveryCombatPhase(t *testing.T) {
 	g := newTestGame(t)
 	e := g.enemies[0]
-	g.player.x, g.player.y = unitPosition(e.on.Add(image.Pt(1, 0)))
-	hit := g.player.AttackSpeed.attacks() * (g.player.Strength - e.Armor)
+	// A unit that stays there does the fighting.
+	u := g.units[0]
+	u.from = e.on.Add(image.Pt(1, 0))
+	u.to = u.from
+	u.x, u.y = unitPosition(u.to)
+	u.leader, u.Health = g.player, 1000
+	g.player.army = Army{units: []*Unit{u}, command: CommandStop}
+	hit := u.AttackSpeed.attacks() * (u.Strength - e.Armor)
 	e.Health = 3 * hit
 	members := len(g.crowd.members)
 

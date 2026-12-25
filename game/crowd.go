@@ -70,15 +70,6 @@ func (c *Crowd) addEnemies(enemies []*Enemy) {
 	}
 }
 
-// removeDefeated takes out everyone who has no health left, except an adventurer, whose
-// fall ends the level.
-func (c *Crowd) removeDefeated() {
-	c.members = slices.DeleteFunc(c.members, func(m occupant) bool {
-		_, adventurer := m.(*Adventurer)
-		return !adventurer && m.entity().healthLeft() <= 0
-	})
-}
-
 // enemyOn reports whether an enemy holds p.
 func (c *Crowd) enemyOn(p image.Point) bool {
 	return slices.ContainsFunc(c.members, func(m occupant) bool {

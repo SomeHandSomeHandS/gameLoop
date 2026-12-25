@@ -6,6 +6,13 @@ import (
 	"testing"
 )
 
+// look is what an entity shows in one tick.
+type look struct {
+	anim   animation
+	facing Dir
+	health int
+}
+
 func TestScene_AttackThenReact(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(10, 0).Stats
@@ -16,7 +23,16 @@ func TestScene_AttackThenReact(t *testing.T) {
 	// The adventurer attacks only once, so someone else has to hit the right one.
 	other := NewUnit(fighter(10, 0), image.Pt(7, 5))
 	other.Health = 100
-	fightNow(a, []*Unit{other}, enemies)
+	b := newBattle(1, highRoll, a, []*Unit{other}, enemies)
+	playTick := liveFight(b, a, other, enemies[0], enemies[1])
+	shown := map[*Entity][]look{}
+	for range attackTicks + fallAnimation.ticks() + 100 {
+		playTick()
+		for _, m := range []occupant{a, enemies[0], enemies[1]} {
+			e := m.entity()
+			shown[e] = append(shown[e], look{e.anim, e.facing, e.shownHealth()})
+		}
+	}
 
 	isAttack := func(an animation) bool { return slices.Contains(attackAnimations[:], an) }
 	for _, tt := range []struct {
@@ -30,29 +46,25 @@ func TestScene_AttackThenReact(t *testing.T) {
 		{"left enemy", &enemies[0].Entity, DirRight, fallAnimation, 10},
 		{"right enemy", &enemies[1].Entity, DirLeft, hurtAnimation, 100},
 	} {
-		tt.e.Animate()
-		if tt.e.scene.facing != tt.facing {
-			t.Errorf("%s faces %v, want %v", tt.name, tt.e.scene.facing, tt.facing)
-		}
-		for range attackAnimations[0].ticks() {
-			if !isAttack(tt.e.anim) || tt.e.shownHealth() != tt.before {
-				t.Fatalf("%s: got %+v with %d health shown during the attack", tt.name, tt.e.anim, tt.e.shownHealth())
+		for tick, got := range shown[tt.e][:attackTicks+tt.reaction.ticks()] {
+			if got.facing != tt.facing {
+				t.Fatalf("%s faces %v in tick %d, want %v", tt.name, got.facing, tick, tt.facing)
 			}
-			tt.e.Animate()
-		}
-		for range tt.reaction.ticks() {
-			if tt.e.anim != tt.reaction || tt.e.shownHealth() != tt.e.healthLeft() {
-				t.Fatalf("%s: got %+v with %d health shown, want %+v", tt.name, tt.e.anim, tt.e.shownHealth(), tt.reaction)
+			if tick < attackTicks {
+				if !isAttack(got.anim) || got.health != tt.before {
+					t.Fatalf("%s: got %+v during the attack", tt.name, got)
+				}
+			} else if got.anim != tt.reaction || got.health != tt.e.healthLeft() {
+				t.Fatalf("%s: got %+v, want %+v", tt.name, got, tt.reaction)
 			}
-			tt.e.Animate()
 		}
 	}
 
-	if a.anim != idleAnimation || a.scene.playing {
+	if a.anim != idleAnimation {
 		t.Errorf("adventurer plays %+v after the battle, want idle", a.anim)
 	}
-	for range 100 {
-		enemies[0].Animate()
+	if a.scene.playing {
+		t.Error("adventurer's scene goes on after the battle")
 	}
 	if fallen := enemies[0]; fallen.anim != fallAnimation || fallen.anim.frameAt(fallen.tick) != fallAnimation.frames-1 {
 		t.Errorf("fallen enemy is at tick %d of %+v, want the last frame of the fall", fallen.tick, fallen.anim)
@@ -79,7 +91,7 @@ func TestScene_EveryAttackInStep(t *testing.T) {
 		}
 		return high
 	}
-	b.run()
+	playTick := liveFight(b, a, enemy)
 
 	want := []struct{ adventurer, enemy [2]bool }{
 		// Whether each one attacks, and then whether they flinch.
@@ -89,22 +101,19 @@ func TestScene_EveryAttackInStep(t *testing.T) {
 		{[2]bool{true, false}, [2]bool{false, true}},
 	}
 	for i, w := range want {
-		for name, tt := range map[string]struct {
-			e    *Entity
-			want [2]bool
-		}{"adventurer": {&a.Entity, w.adventurer}, "enemy": {&enemy.Entity, w.enemy}} {
-			var got [2]bool
-			for tick := range combatSteps / AttackNormal.attacks() * stepTicks {
-				tt.e.Animate()
+		var got struct{ adventurer, enemy [2]bool }
+		for tick := range combatSteps / AttackNormal.attacks() * stepTicks {
+			playTick()
+			for e, seen := range map[*Entity]*[2]bool{&a.Entity: &got.adventurer, &enemy.Entity: &got.enemy} {
 				if tick < attackTicks {
-					got[0] = got[0] || slices.Contains(attackAnimations[:], tt.e.anim)
+					seen[0] = seen[0] || slices.Contains(attackAnimations[:], e.anim)
 				} else {
-					got[1] = got[1] || tt.e.anim == hurtAnimation
+					seen[1] = seen[1] || e.anim == hurtAnimation
 				}
 			}
-			if got != tt.want {
-				t.Errorf("exchange %d: %s attacks and flinches %v, want %v", i, name, got, tt.want)
-			}
+		}
+		if got != w {
+			t.Errorf("exchange %d: attacks and flinches are %v, want %v", i, got, w)
 		}
 	}
 	if enemy.shownHealth() != enemy.healthLeft() || a.shownHealth() != a.healthLeft() {
@@ -119,9 +128,9 @@ func TestScene_FlinchWaitsForTheAttack(t *testing.T) {
 	a.Health, a.AttackSpeed = 100, AttackNormal
 	enemy := testEnemies(100, image.Pt(4, 5))[0]
 	enemy.Strength, enemy.AttackSpeed = 10, AttackFast
-	fightNow(a, nil, []*Enemy{enemy})
+	playTick := liveFight(newBattle(1, highRoll, a, nil, []*Enemy{enemy}), a, enemy)
 	for tick := range 81 {
-		a.Animate()
+		playTick()
 		if got, want := slices.Contains(attackAnimations[:], a.anim), tick < 20 || tick >= 48 && tick < 68; got != want {
 			t.Errorf("tick %d: attack shows is %v, want %v", tick, got, want)
 		}
@@ -184,7 +193,7 @@ func TestTurn_FallenStayUntilCombatEnds(t *testing.T) {
 	e.hurt = e.Health - 1
 	g.player.x, g.player.y = unitPosition(e.on.Add(image.Pt(1, 0)))
 	playUntil(t, g, PhaseCombat)
-	g.playTick(Orders{})
+	g.playTick(Orders{attacking: true, target: middleOf(e)})
 	for g.phases.current == PhaseCombat {
 		if e.healthLeft() != 0 || !slices.Contains(g.enemies, e) || !slices.Contains(g.crowd.members, occupant(e)) {
 			t.Fatalf("enemy with %d health left the map with %d ticks to go", e.healthLeft(), g.phases.ticksLeft())

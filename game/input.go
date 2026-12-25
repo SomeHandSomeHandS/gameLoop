@@ -64,6 +64,10 @@ type Orders struct {
 
 	command    Command
 	commanding bool
+
+	// target is where on the screen to attack, and only set while attacking.
+	target    image.Point
+	attacking bool
 }
 
 // Orders returns the orders for the keys pressed in this tick.
@@ -72,6 +76,7 @@ func (i *Input) Orders() Orders {
 	o.dir, o.walking = i.Dir()
 	o.recruit = shouldRecruit(inpututil.IsKeyJustPressed)
 	o.command, o.commanding = pressedCommand(inpututil.IsKeyJustPressed)
+	o.target, o.attacking = clicked(ebiten.MouseButtonLeft)
 	return o
 }
 
@@ -90,11 +95,11 @@ func (i *Input) Dir() (Dir, bool) {
 	return 0, false
 }
 
-// heldDir returns the direction of the held arrow key. If several are held, the
+// heldDir returns the direction of the held WASD or arrow key. If several are held, the
 // most recently pressed one wins, so a new key turns the character at once.
 // pressDuration returns how many ticks a key has been held, or 0 if it is up.
 func heldDir(pressDuration func(ebiten.Key) int) (Dir, bool) {
-	arrowKeys := []struct {
+	dirKeys := []struct {
 		key ebiten.Key
 		dir Dir
 	}{
@@ -102,11 +107,15 @@ func heldDir(pressDuration func(ebiten.Key) int) (Dir, bool) {
 		{ebiten.KeyArrowLeft, DirLeft},
 		{ebiten.KeyArrowRight, DirRight},
 		{ebiten.KeyArrowDown, DirDown},
+		{ebiten.KeyW, DirUp},
+		{ebiten.KeyA, DirLeft},
+		{ebiten.KeyD, DirRight},
+		{ebiten.KeyS, DirDown},
 	}
 
 	var dir Dir
 	shortest := 0
-	for _, a := range arrowKeys {
+	for _, a := range dirKeys {
 		d := pressDuration(a.key)
 		if d > 0 && (shortest == 0 || d < shortest) {
 			dir, shortest = a.dir, d
@@ -141,23 +150,22 @@ func pressedCommand(isPressed func(ebiten.Key) bool) (Command, bool) {
 	return 0, false
 }
 
-// blockedTileClick returns the tile that was just right-clicked, to block or open.
-func blockedTileClick() (image.Point, bool) {
-	if !inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
-		return image.Point{}, false
-	}
-	x, y := ebiten.CursorPosition()
-	if x < 0 || y < 0 {
-		return image.Point{}, false
-	}
-	return image.Pt(x/tileSize, y/tileSize), true
+// clicked returns where on the screen the mouse button was just pressed, if it was.
+func clicked(button ebiten.MouseButton) (image.Point, bool) {
+	p := image.Pt(ebiten.CursorPosition())
+	return p, inpututil.IsMouseButtonJustPressed(button) && p.X >= 0 && p.Y >= 0
 }
 
+// blockedTileClick returns the tile that was just right-clicked, to block or open.
+func blockedTileClick() (image.Point, bool) {
+	p, ok := clicked(ebiten.MouseButtonRight)
+	return p.Div(tileSize), ok
+}
+
+// isKeyJustPressed reports whether the player just pressed Space, tapped, or pressed a
+// gamepad's A or B. The mouse isn't part of it, as it is for attacks.
 func (g *Game) isKeyJustPressed() bool {
 	if inpututil.IsKeyJustPressed(ebiten.KeySpace) {
-		return true
-	}
-	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		return true
 	}
 	g.touchIDs = inpututil.AppendJustPressedTouchIDs(g.touchIDs[:0])

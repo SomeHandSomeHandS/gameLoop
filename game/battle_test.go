@@ -49,10 +49,12 @@ func TestFight_DamageStopsAtHealthLeft(t *testing.T) {
 }
 
 func TestBattle_LinesFitAndSkipEmptySides(t *testing.T) {
-	b := battle{
-		army: side{name: "A very long name's army", members: 1, damage: 10000, health: 10000, fullHealth: 10000},
-		boss: side{name: "Red Knight", members: 1, health: 14, fullHealth: 50},
-	}
+	a := adventurerOn(image.Pt(5, 5))
+	a.Name, a.Health = "A very long name", 10000
+	boss := NewBoss(testEntity, image.Pt(10, 10))
+	boss.Name, boss.Health, boss.hurt = "Red Knight", 50, 36
+	b := newBattle(1, highRoll, a, nil, []*Enemy{boss})
+	b.army.damage = 10000
 	lines := b.lines()
 	if len(lines) != 4 || !strings.Contains(lines[3], "Red Knight") || !strings.Contains(lines[3], "14/50") {
 		t.Fatalf("got lines %q", lines)
@@ -88,6 +90,7 @@ func TestTurn_BattleStatsMatchTheBoss(t *testing.T) {
 		}
 		playUntil(t, g, PhaseSecond)
 		b := g.battle
+		b.tally()
 		if b.boss.health != g.boss.healthLeft() || b.army.damage+b.unrecruited.damage != before-foesLeft() ||
 			b.boss.damage+b.enemies.damage != b.army.fullHealth-b.army.health+b.unrecruited.fullHealth-b.unrecruited.health-hurtBefore {
 			t.Fatalf("enemies went from %d to %d, but the stats are %+v", before, foesLeft(), b)

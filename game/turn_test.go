@@ -48,21 +48,23 @@ func TestTurn_RecruitsAndCommandsOnlyInStandby(t *testing.T) {
 	}
 }
 
-func TestTurn_MovesOnlyInMain(t *testing.T) {
+func TestTurn_UnitsMoveOnlyInMain(t *testing.T) {
 	g := newTestGame(t)
 	u := g.units[0]
 	for range 2 {
 		for p := PhaseStart; p <= PhaseEnd; p++ {
 			playUntil(t, g, p)
 			px, ux, uy := g.player.x, u.x, u.y
+			// Back and forth, to stay on the map.
+			dir := []Dir{DirRight, DirLeft}[p%2]
 			for range phases[p].ticks {
 				if g.phases.current != p {
 					t.Fatalf("left the %v phase early", p)
 				}
-				g.playTick(Orders{dir: DirRight, walking: true})
+				g.playTick(Orders{dir: dir, walking: true})
 			}
-			if got, want := g.player.x != px, p == PhaseMain; got != want {
-				t.Errorf("%v: adventurer moved is %v, want %v", p, got, want)
+			if g.player.x == px {
+				t.Errorf("%v: adventurer didn't move", p)
 			}
 			if got, want := u.x != ux || u.y != uy, p == PhaseMain; got != want {
 				t.Errorf("%v: unit moved is %v, want %v", p, got, want)
@@ -91,7 +93,6 @@ func TestTurn_TilesDependOnSpeed(t *testing.T) {
 	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
 	g.route.SetEnds([]image.Point{{X: 14, Y: 12}})
 	g.player.x, g.player.y = unitPosition(image.Pt(2, 9))
-	g.player.Speed = 1.5
 	for _, u := range []*Unit{slow, fast} {
 		u.leader = g.player
 		g.player.army.units = append(g.player.army.units, u)
@@ -100,12 +101,8 @@ func TestTurn_TilesDependOnSpeed(t *testing.T) {
 
 	for turn := 1; turn <= 2; turn++ {
 		playUntil(t, g, PhaseMain)
-		x := g.player.x
 		for range phases[PhaseMain].ticks {
-			g.playTick(Orders{dir: DirRight, walking: true})
-		}
-		if got := g.player.x - x; got != 3*tileSize {
-			t.Errorf("turn %d: adventurer moved %v pixels, want 3 tiles", turn, got)
+			g.playTick(Orders{})
 		}
 		checkOn := func(u *Unit, x int) {
 			t.Helper()

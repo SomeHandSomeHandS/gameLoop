@@ -44,6 +44,10 @@ type Game struct {
 	// battle is set up at the end of the main phase and fought in the combat phase. It
 	// is nil if there was no enemy.
 	battle *battle
+	// skirmishes are the adventurer's fights outside the battle.
+	skirmishes []skirmish
+	// ordered is the enemy that the player has clicked, until the adventurer attacks it.
+	ordered *ranked
 	// roll decides which attacks hit.
 	roll roller
 
@@ -137,6 +141,8 @@ func (g *Game) startLevel() {
 	g.player.scene = scene{}
 	g.phases = PhaseLoop{}
 	g.battle = nil
+	g.skirmishes, g.ordered = nil, nil
+	g.player.recovery = 0
 	g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
 	g.units = nil
 	for _, u := range NewUnits(g.entities.units[startUnit], g.levels.current.Starts) {
@@ -238,7 +244,7 @@ func (g *Game) Update() error {
 
 	switch g.mode {
 	case ModeTitle:
-		if g.isKeyJustPressed() {
+		if g.isKeyJustPressed() || inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			g.mode = ModeGame
 		}
 
@@ -275,16 +281,17 @@ func (g *Game) playTick(o Orders) {
 	if g.waveDue() {
 		g.sendWave()
 	}
+	// The adventurer can walk and attack in every phase, and everyone else only in theirs.
+	g.player.Walk(o.dir, o.walking)
 	if g.phases.current == PhaseMain {
-		g.move(o)
+		g.move()
 		if g.phases.ticksLeft() == 1 {
 			g.battle = nil
-			if len(g.enemies) > 0 {
-				g.battle = newBattle(g.phases.number(), g.roll, g.player, g.units, g.enemies)
+			if enemies := standing(g.enemies); len(enemies) > 0 {
+				g.battle = newBattle(g.phases.number(), g.roll, g.player, g.units, enemies)
 			}
 		}
 	} else {
-		g.player.Walk(0, false)
 		for _, u := range g.units {
 			u.Halt()
 		}
@@ -297,32 +304,71 @@ func (g *Game) playTick(o Orders) {
 			g.player.Command(o.command)
 		}
 	}
-	// All the fights are over in the first tick, however long the phase is. The rest of it
-	// shows them, so whoever fell stays on the map until the end.
-	if g.phases.current == PhaseCombat && g.battle != nil {
-		if g.phases.starting() {
-			g.battle.run()
-		}
-		if g.phases.ticksLeft() == 1 {
-			g.removeDefeated()
-		}
-	}
+	g.fight(o)
+	g.removeFallen()
 	g.crowd.arrange()
 	g.phases.Update()
 }
 
-// removeDefeated takes everyone without health off the map. The adventurer's fall ends
-// the level.
-func (g *Game) removeDefeated() {
-	fallen := func(u *Unit) bool { return u.healthLeft() <= 0 }
-	g.units = slices.DeleteFunc(g.units, fallen)
-	g.player.army.units = slices.DeleteFunc(g.player.army.units, fallen)
-	g.crowd.removeDefeated()
-	if left := standing(g.enemies); len(left) < len(g.enemies) {
-		g.enemies = left
-		g.aimRoute()
+// fight plays one tick of all the fights: the battle in the combat phase, and the
+// adventurer's skirmishes at any time. All attacks in one tick land together.
+func (g *Game) fight(o Orders) {
+	for _, m := range g.crowd.members {
+		e := m.entity()
+		e.recovery = max(0, e.recovery-1)
 	}
-	if g.player.healthLeft() <= 0 {
+	b := g.liveBattle()
+	// Each round of fights gets all the steps.
+	if b != nil && (g.phases.starting() || g.phases.tick == combatSteps*stepTicks) && b.startRound() {
+		g.phases.restart()
+	}
+	if b != nil && g.phases.starting() && b.rounds <= 1 {
+		// Whoever is in a skirmish is in the battle now.
+		g.skirmishes = nil
+	}
+
+	if o.attacking {
+		g.order(o.target)
+	}
+	strikes := g.playerStrike()
+	strikes = append(strikes, g.fightBack()...)
+	if step, ok := g.phases.step(); ok && b != nil {
+		strikes = append(strikes, b.play(step)...)
+	}
+	land(strikes)
+}
+
+// liveBattle returns the battle in the combat phase, and nil in the others.
+func (g *Game) liveBattle() *battle {
+	if g.phases.current != PhaseCombat {
+		return nil
+	}
+	return g.battle
+}
+
+// removeFallen takes everyone who has finished falling off the map. In the combat phase they
+// stay until its last tick. The adventurer's fall ends the level.
+func (g *Game) removeFallen() {
+	fallen := func(m occupant) bool { return m.entity().down >= attackTicks+fallAnimation.ticks() }
+	for _, m := range g.crowd.members {
+		if e := m.entity(); e.healthLeft() <= 0 {
+			e.down++
+		}
+	}
+	if g.phases.current == PhaseCombat && g.phases.ticksLeft() > 1 || !slices.ContainsFunc(g.crowd.members, fallen) {
+		return
+	}
+
+	fallenUnit := func(u *Unit) bool { return fallen(u) }
+	g.units = slices.DeleteFunc(g.units, fallenUnit)
+	g.player.army.units = slices.DeleteFunc(g.player.army.units, fallenUnit)
+	g.crowd.members = slices.DeleteFunc(g.crowd.members, func(m occupant) bool {
+		return fallen(m) && m != occupant(g.player)
+	})
+	// The battle still has the old list, for its stats.
+	g.enemies = slices.DeleteFunc(slices.Clone(g.enemies), func(e *Enemy) bool { return fallen(e) })
+	g.aimRoute()
+	if fallen(g.player) {
 		g.mode = ModeDefeat
 	}
 }
@@ -334,11 +380,10 @@ func (g *Game) retry() {
 	g.mode = ModeGame
 }
 
-// move plays one tick of the main phase, in which everyone can move as many
-// tiles as their speed allows.
-func (g *Game) move(o Orders) {
+// move plays one tick of the main phase, in which all units can move as many tiles as their
+// speed allows.
+func (g *Game) move() {
 	if g.phases.starting() {
-		g.player.tilesLeft = tilesPerTurn(g.player.Speed)
 		for _, u := range g.units {
 			speed := u.Speed
 			if u.leader != nil {
@@ -353,7 +398,6 @@ func (g *Game) move(o Orders) {
 		u.tilesLeft = min(u.tilesLeft, inTime)
 	}
 
-	g.player.Walk(o.dir, o.walking)
 	g.player.LeadArmy(g.route, g.ground)
 	for _, u := range g.units {
 		if u.leader == nil {
@@ -389,11 +433,20 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		drawPositions(screen, army)
 	}
 
-	ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\nTurn: %d\nPhase: %v\n%v", ebiten.ActualTPS(), g.phases.number(), g.phases.current, &g.player.army))
+	b := g.liveBattle()
+	// The battle stats stay out of the way of the enemies next to the adventurer.
+	_, playerY := g.player.feet()
+	statsAtTop := playerY > screenHeight/2
+	skirmishing := ""
+	if len(g.skirmishes) > 0 {
+		skirmishing = " (skirmish)"
+	}
+	if b == nil || !statsAtTop {
+		ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\nTurn: %d\nPhase: %v%s\n%v", ebiten.ActualTPS(), g.phases.number(), g.phases.current, skirmishing, &g.player.army))
+	}
 	drawClinks(screen, g.crowd.members)
-	// On the first tick the fights haven't happened yet.
-	if g.phases.current == PhaseCombat && !g.phases.starting() && g.battle != nil {
-		g.battle.draw(screen)
+	if b != nil {
+		b.draw(screen, statsAtTop)
 	}
 	if g.mode == ModeDefeat {
 		ebitenutil.DebugPrintAt(screen, g.player.Name+" has fallen.\nPress Space to try again.", 45, 100)
