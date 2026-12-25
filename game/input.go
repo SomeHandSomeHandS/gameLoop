@@ -60,12 +60,15 @@ type Orders struct {
 	dir     Dir
 	walking bool
 
+	// recruit adds units close to the adventurer to its army, and newUnit has a new one come in
+	// at the active starting position.
 	recruit bool
+	newUnit bool
 
 	command    Command
 	commanding bool
 
-	// target is where on the screen to attack, and only set while attacking.
+	// target is where on the screen the mouse cursor is, and only set while attacking.
 	target    image.Point
 	attacking bool
 }
@@ -75,8 +78,11 @@ func (i *Input) Orders() Orders {
 	var o Orders
 	o.dir, o.walking = i.Dir()
 	o.recruit = shouldRecruit(inpututil.IsKeyJustPressed)
+	o.newUnit = shouldRecruitNew(inpututil.IsKeyJustPressed)
 	o.command, o.commanding = pressedCommand(inpututil.IsKeyJustPressed)
-	o.target, o.attacking = clicked(ebiten.MouseButtonLeft)
+	if attackPressed() {
+		o.target, o.attacking = image.Pt(ebiten.CursorPosition()), true
+	}
 	return o
 }
 
@@ -125,7 +131,20 @@ func heldDir(pressDuration func(ebiten.Key) int) (Dir, bool) {
 }
 
 func shouldEndGame(isPressed func(ebiten.Key) bool) bool {
-	return isPressed(ebiten.KeyE)
+	return isPressed(ebiten.KeyEscape)
+}
+
+func shouldChangeLevel(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyN)
+}
+
+// shouldRetry isn't Space, so that a last attack doesn't start the level over.
+func shouldRetry(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyEnter) || isPressed(ebiten.KeyNumpadEnter)
+}
+
+func shouldRecruitNew(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyShiftLeft) || isPressed(ebiten.KeyShiftRight)
 }
 
 func shouldRecruit(isPressed func(ebiten.Key) bool) bool {
@@ -162,33 +181,29 @@ func blockedTileClick() (image.Point, bool) {
 	return p.Div(tileSize), ok
 }
 
-// isKeyJustPressed reports whether the player just pressed Space, tapped, or pressed a
-// gamepad's A or B. The mouse isn't part of it, as it is for attacks.
-func (g *Game) isKeyJustPressed() bool {
+// leftClick returns where on the screen the player just clicked or tapped, if they did.
+func leftClick() (image.Point, bool) {
+	if ids := inpututil.AppendJustPressedTouchIDs(nil); len(ids) > 0 {
+		return image.Pt(ebiten.TouchPosition(ids[0])), true
+	}
+	return clicked(ebiten.MouseButtonLeft)
+}
+
+// attackPressed reports whether the player just pressed Space, or a gamepad's A or B.
+func attackPressed() bool {
 	if inpututil.IsKeyJustPressed(ebiten.KeySpace) {
 		return true
 	}
-	g.touchIDs = inpututil.AppendJustPressedTouchIDs(g.touchIDs[:0])
-	if len(g.touchIDs) > 0 {
-		return true
-	}
-	g.gamepadIDs = ebiten.AppendGamepadIDs(g.gamepadIDs[:0])
-	for _, g := range g.gamepadIDs {
-		if ebiten.IsStandardGamepadLayoutAvailable(g) {
-			if inpututil.IsStandardGamepadButtonJustPressed(g, ebiten.StandardGamepadButtonRightBottom) {
+	for _, id := range ebiten.AppendGamepadIDs(nil) {
+		if ebiten.IsStandardGamepadLayoutAvailable(id) {
+			if inpututil.IsStandardGamepadButtonJustPressed(id, ebiten.StandardGamepadButtonRightBottom) ||
+				inpututil.IsStandardGamepadButtonJustPressed(id, ebiten.StandardGamepadButtonRightRight) {
 				return true
 			}
-			if inpututil.IsStandardGamepadButtonJustPressed(g, ebiten.StandardGamepadButtonRightRight) {
-				return true
-			}
-		} else {
+		} else if inpututil.IsGamepadButtonJustPressed(id, ebiten.GamepadButton0) ||
+			inpututil.IsGamepadButtonJustPressed(id, ebiten.GamepadButton1) {
 			// The button 0/1 might not be A/B buttons.
-			if inpututil.IsGamepadButtonJustPressed(g, ebiten.GamepadButton0) {
-				return true
-			}
-			if inpututil.IsGamepadButtonJustPressed(g, ebiten.GamepadButton1) {
-				return true
-			}
+			return true
 		}
 	}
 	return false

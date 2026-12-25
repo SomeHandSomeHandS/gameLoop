@@ -16,7 +16,7 @@ const (
 	// tilesFile gives the properties of the tiles that all the maps use.
 	tilesFile = "tiles.json"
 
-	tilesPerLayer = (screenWidth / tileSize) * (screenHeight / tileSize)
+	tilesPerLayer = (boardWidth / tileSize) * (boardHeight / tileSize)
 )
 
 // levelFiles lists the maps in the order they are played.

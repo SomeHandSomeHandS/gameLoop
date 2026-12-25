@@ -2,7 +2,7 @@
 
 A small 2D tile game written in Go with [Ebitengine](https://ebitengine.org/).
 It is at an early stage: you walk an animated adventurer around a tile map of a
-house and a path, and a button press moves on to the next map. Army units walk by
+house and a path, and N moves on to the next map. Army units walk by
 themselves along the dirt paths, from the map's start points to its end points,
 until the adventurer recruits and commands them.
 The adventurer has no collision yet, so it can still walk over the house.
@@ -24,34 +24,64 @@ go run ./cmd
 
 | Input | On start | While playing |
 | --- | --- | --- |
-| Space, tap, or gamepad A/B | Start | Switch to the next map, up to the last one |
-| Left click | Start | Attack the enemy at the mouse cursor; see [Attacking](#attacking) |
+| Space, or gamepad A/B | Start | Attack; see [Attacking](#attacking) |
+| Left click or tap | Start | On the map: show that tile in the [panel](#the-panel), and turn a [starting position](#recruiting) on or off. In the panel: press a button |
 | WASD or arrow keys (hold) | Nothing | Walk, in any phase |
-| R | Nothing | Recruit the units within 4 tiles, in the standby phase |
+| Shift | Nothing | [Recruit](#recruiting) a new unit, in the main and second main phases |
+| R | Nothing | Units on the map within 4 tiles join the army, in the standby phase |
 | 1 | Nothing | Army follows behind the adventurer; all commands are for the standby phase |
 | 2 | Nothing | Army follows in front of the adventurer |
 | 3 | Nothing | Army stops |
 | 4 | Nothing | Army marches to the end point |
 | Right click | Nothing | Block or open a path tile, which reroutes the units |
-| E | Nothing | Quit |
+| N | Nothing | Switch to the next map, up to the last one |
+| Enter | Nothing | Try again after the adventurer has fallen |
+| Escape | Nothing | Quit |
 
 The starting screen already shows the map, so the first press has no visible
 effect, but the adventurer only walks after it.
 
+### The panel
+
+The panel on the right of the map shows, from top to bottom:
+
+- The turn, the phase, and the time until the next phase. When more fights wait for their
+  round in combat, it shows the longest that it can take.
+- The size, command and weight of the adventurer's army.
+- The tile that was last clicked, and every army with someone on it: how many of them are
+  there, and the health and weight of the whole army.
+- The battle stats in the combat phase, and the controls at other times.
+- Whether a new unit can be recruited, and if not, why.
+- Buttons, which do the same as their keys. They are gray when they do nothing at the moment,
+  and the army's command has a yellow line.
+
+It is in `game/panel.go`.
+
+### Recruiting
+
+The map's start points are also the starting positions for new units, and have a yellow line. A left click
+turns one on, which makes it green, and another click turns it off. Only one can be on at a time, so
+turning one on turns off the other. On a new map all are off.
+
+While one is on, Shift recruits a new unit there, straight into the adventurer's army. This
+works only in the main and second main phases, and as long as there is room on the
+[tile](#full-tiles) and under the [friendly cap](#friendly-cap). A new unit can't move until the next
+standby phase is over, and has a pale line under it until then. It does fight if an enemy is next to it. The rules are in `game/recruit.go`.
+
 ## Phases
 
 While you play, the game loops through six phases: start, standby, main, combat,
-second and end, then start again. Once through all six is a turn. The top left shows
+second main and end, then start again. Once through all six is a turn. The [panel](#the-panel) shows
 the current turn, counted from 1, and phase. The loop begins with the first press, and
 starts over at turn 1 when the map changes.
 
 | Phase | Ticks | What can happen |
 | --- | --- | --- |
 | Start | 5 | Nothing yet |
-| Standby | 180 | Recruit units and command the army |
-| Main | 120 | All units move. At the very end, the game finds the fights for combat |
+| Standby | 180 | Have units on the map join, and command the army |
+| Main | 120 | All units move, and new ones can be [recruited](#recruiting). At the very end, the game finds the fights for combat |
 | Combat | 240 | The fights happen, and the battle stats show |
-| Second | 5 | Nothing yet |
+| Second main | 120 | New units can be recruited. Units don't move |
 | End | 5 | Nothing yet |
 
 There are 60 ticks a second. The lengths are set one by one in `game/phase.go`. Keys
@@ -80,13 +110,12 @@ can on the path, and tries again in the next main phase.
 
 ### Attacking
 
-The adventurer attacks only when the player clicks an enemy. A click counts if it is on an enemy, on
-its tile or on a tile next to it, and the adventurer stands on one of the 8 tiles around that
-enemy. Otherwise it does nothing, and starts no fight.
+The adventurer attacks only when the player presses Space, and only enemies that it stands next to, on
+one of the 8 tiles around them. If there are none, Space does nothing, and starts no fight.
 
-The attack goes to the enemy closest to the mouse cursor. If two are equally close, it is the one with the
+Of those next to it, the attack goes to the enemy closest to the mouse cursor, wherever the cursor is. If two are equally close, it is the one with the
 lower position. Attack speed sets how long the adventurer has to wait before the next attack: 96 ticks for
-`slow`, 48 for `normal` and 32 for `fast`. A click before that is kept until then.
+`slow`, 48 for `normal` and 32 for `fast`. Space pressed before that is kept until then.
 In one combat phase, it can attack no more often than the table in [Combat](#combat) says. The rules
 are in `game/aim.go`.
 
@@ -130,8 +159,8 @@ position, and the lower one of two that are equally close. So with all of 5 agai
 They keep that opponent until it falls, or is the adventurer and walks away. Then their attacks that are left go to the closest
 position still standing in the fight, by the same rule.
 
-The adventurer attacks only by [clicks](#attacking), but enemies next to it attack it by themselves. It
-can walk up to a fight that is going on and join it with a click. Clicking an enemy that is in no fight
+The adventurer attacks only with [Space](#attacking), but enemies next to it attack it by themselves. It
+can walk up to a fight that is going on and join it with an attack. Attacking an enemy that is in no fight
 starts a skirmish, in the combat phase too.
 
 Combat has 24 steps, and attack speed sets in which of them everyone else attacks:
@@ -163,7 +192,7 @@ A hit then rolls for damage, which is a roll from 1 to the attacker's `strength`
 from 0 to the target's `armor`. If nothing is left, the hit does no damage, and
 `*clink*` shows above the target for half a second. The rules are `hits` and `damage` in
 `game/combat.go`. Enemies and
-units without health are gone at the end of the phase, or in a skirmish as soon as they are down. If the adventurer falls, the level stops, and Space
+units without health are gone at the end of the phase, or in a skirmish as soon as they are down. If the adventurer falls, the level stops, and Enter
 starts it over with full health. Nothing else heals anyone.
 
 Everyone who attacks turns to their opponent. Once the attack is over, those who
@@ -171,8 +200,8 @@ were hurt flinch and their health bars drop, while those who blocked, or whose a
 hit, stand still. Those who fall stay down until they are gone. This is in
 `game/scene.go`, and doesn't change who hits whom.
 
-The battle stats show during the combat phase, if there is an enemy on the map, in the half of the screen
-that the adventurer isn't in. The first line has the turn and how many fights there
+The battle stats show during the combat phase, if there is an enemy on the map, in the
+[panel](#the-panel). The first line has the turn and how many fights there
 were:
 
 | Line | Who it adds up |
@@ -307,7 +336,7 @@ player controls an adventurer, while units walk by themselves.
 
 Each adventurer leads one army. It can recruit only units that nobody has recruited
 yet, and its commands reach only its own army. A blue line marks recruited units,
-and the top left shows the army's size, command and weight. Every map starts with new units
+and the [panel](#the-panel) shows the army's size, command and weight. Every map starts with new units
 and an empty army.
 
 An army moves at the speed of its slowest unit, whether it follows or marches. Its

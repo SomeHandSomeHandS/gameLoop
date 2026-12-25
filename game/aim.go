@@ -5,16 +5,16 @@ import (
 	"math"
 )
 
-// aimedAt returns the enemy that a click attacks: the closest one to it, of those standing next
-// to a. It returns false for a click that isn't on or next to any of them.
-func aimedAt(click image.Point, a *Adventurer, enemies []*Enemy) (ranked, bool) {
+// aimedAt returns the enemy that an attack goes to: the closest one to the mouse cursor, of those
+// standing next to a. It returns false if there are none.
+func aimedAt(cursor image.Point, a *Adventurer, enemies []*Enemy) (ranked, bool) {
 	var best aim
 	for _, army := range enemyArmies(enemies) {
 		for _, foe := range army {
-			if !canAttack(a, foe) || !reachedBy(foe, click) {
+			if !canAttack(a, foe) {
 				continue
 			}
-			if next := aimAt(foe, click); best.foe.occupant == nil || next.closerThan(best) {
+			if next := aimAt(foe, cursor); best.foe.occupant == nil || next.closerThan(best) {
 				best = next
 			}
 		}
@@ -27,14 +27,6 @@ func canAttack(a *Adventurer, foe ranked) bool {
 	return a.healthLeft() > 0 && foe.standing() && facing(ranked{occupant: a}, foe)
 }
 
-// reachedBy reports whether a click counts for an enemy: on the enemy itself, on its tile, or
-// on a tile next to it.
-func reachedBy(foe ranked, click image.Point) bool {
-	e := foe.occupant.(*Enemy)
-	tile := image.Pt(click.X/tileSize, click.Y/tileSize)
-	return e.holds(tile) || e.touches(tile) || click.In(e.body())
-}
-
 // body returns where the entity's body is drawn when it stands, without the weapon.
 func (e *Entity) body() image.Rectangle {
 	x, y := e.drawnFeet()
@@ -42,18 +34,18 @@ func (e *Entity) body() image.Rectangle {
 	return image.Rect(int(x-bodyLeft*scale), int(y-bodyUp*scale), int(x+bodyRight*scale), int(y))
 }
 
-// aim is how close a click is to an enemy.
+// aim is how close the mouse cursor is to an enemy.
 type aim struct {
 	foe ranked
-	// outside is how far the click is from the enemy's body, and 0 on it. middle is how far
-	// it is from the middle of the body, for a click on several bodies.
+	// outside is how far the cursor is from the enemy's body, and 0 on it. middle is how far
+	// it is from the middle of the body, for a cursor on several bodies.
 	outside, middle float64
 }
 
-func aimAt(foe ranked, click image.Point) aim {
+func aimAt(foe ranked, cursor image.Point) aim {
 	body := foe.entity().body()
-	// Measure from the middle of the clicked pixel.
-	x, y := float64(click.X)+0.5, float64(click.Y)+0.5
+	// Measure from the middle of the pixel.
+	x, y := float64(cursor.X)+0.5, float64(cursor.Y)+0.5
 	left, right := float64(body.Min.X), float64(body.Max.X)
 	top, bottom := float64(body.Min.Y), float64(body.Max.Y)
 	return aim{

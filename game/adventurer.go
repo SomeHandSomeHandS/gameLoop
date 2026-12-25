@@ -26,10 +26,15 @@ func NewAdventurer(entity Entity, x, y float64) *Adventurer {
 func (a *Adventurer) Recruit(units []*Unit) {
 	for _, u := range units {
 		if u.leader == nil && a.reaches(u) {
-			u.leader = a
-			a.army.units = append(a.army.units, u)
+			a.enlist(u)
 		}
 	}
+}
+
+// enlist puts a unit that has no leader last in the adventurer's army.
+func (a *Adventurer) enlist(u *Unit) {
+	u.leader = a
+	a.army.units = append(a.army.units, u)
 }
 
 // Command tells the adventurer's own army what to do. Units recruited later do

@@ -44,11 +44,15 @@ type Army struct {
 	command Command
 }
 
-func (a *Army) String() string {
+// lines tells about the army in the panel.
+func (a *Army) lines() []string {
 	if len(a.units) == 0 {
-		return "Army: none"
+		return []string{"Army: none"}
 	}
-	return fmt.Sprintf("Army: %d, %v\nWeight: %.2f", len(a.units), a.command, a.weight())
+	return []string{
+		fmt.Sprintf("Army: %d, %v", len(a.units), a.command),
+		fmt.Sprintf("Weight: %.2f", a.weight()),
+	}
 }
 
 // weight returns what all the units weigh together, without the adventurer.

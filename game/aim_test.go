@@ -26,49 +26,48 @@ func skirmishGame(t *testing.T, health int, tiles ...image.Point) *Game {
 	return g
 }
 
-func clickOn(m occupant) Orders {
+func attackAt(m occupant) Orders {
 	return Orders{attacking: true, target: middleOf(m)}
 }
 
-func TestClick_HitsTheClosestEnemy(t *testing.T) {
+func TestAttack_HitsTheClosestEnemy(t *testing.T) {
 	// Three in a row above the adventurer.
 	tiles := []image.Point{{X: 4, Y: 4}, {X: 5, Y: 4}, {X: 6, Y: 4}}
 	left := image.Pt(4*tileSize+tileSize/2, 4*tileSize+tileSize/2)
 	for name, tt := range map[string]struct {
-		click image.Point
-		want  []int
+		cursor image.Point
+		want   []int
 	}{
 		"first":             {left, []int{10, 0, 0}},
 		"second":            {left.Add(image.Pt(tileSize, 0)), []int{0, 10, 0}},
 		"third":             {left.Add(image.Pt(2*tileSize, 0)), []int{0, 0, 10}},
 		"beside the third":  {left.Add(image.Pt(3*tileSize, 0)), []int{0, 0, 10}},
 		"on the adventurer": {left.Add(image.Pt(tileSize, tileSize)), []int{0, 10, 0}},
-		"too far right":     {left.Add(image.Pt(4*tileSize, 0)), []int{0, 0, 0}},
-		"behind the player": {left.Add(image.Pt(tileSize, 2*tileSize)), []int{0, 0, 0}},
-		"far away":          {image.Pt(200, 200), []int{0, 0, 0}},
+		"behind the player": {left.Add(image.Pt(tileSize, 2*tileSize)), []int{0, 10, 0}},
+		"far away":          {image.Pt(200, 200), []int{0, 0, 10}},
+		"in the panel":      {image.Pt(boardWidth+100, 220), []int{0, 0, 10}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := skirmishGame(t, 100, tiles...)
-			g.playTick(Orders{attacking: true, target: tt.click})
+			g.playTick(Orders{attacking: true, target: tt.cursor})
 			if got := hurts(g.enemies); !slices.Equal(got, tt.want) {
 				t.Errorf("enemies lost %v, want %v", got, tt.want)
 			}
-			valid := !slices.Equal(tt.want, []int{0, 0, 0})
-			if started := len(g.skirmishes) == 1; started != valid {
-				t.Errorf("skirmish started is %v, want %v", started, valid)
+			if len(g.skirmishes) != 1 {
+				t.Errorf("got %d skirmishes, want 1", len(g.skirmishes))
 			}
 			// All three fight back, for 1 each.
-			if fought := g.player.hurt == 3; fought != valid || !fought && g.player.hurt != 0 {
-				t.Errorf("adventurer lost %d", g.player.hurt)
+			if g.player.hurt != 3 {
+				t.Errorf("adventurer lost %d, want 3", g.player.hurt)
 			}
-			if ready := g.player.recovery == 0; ready == valid {
-				t.Errorf("adventurer can attack again is %v", ready)
+			if g.player.recovery == 0 {
+				t.Error("adventurer can attack again at once")
 			}
 		})
 	}
 }
 
-func TestClick_TieGoesToTheLowerPosition(t *testing.T) {
+func TestAttack_TieGoesToTheLowerPosition(t *testing.T) {
 	// The first two are next to the one in between, which has fallen, and so in one army.
 	for name, tiles := range map[string][]image.Point{
 		"left first":  {{X: 4, Y: 4}, {X: 6, Y: 4}, {X: 5, Y: 4}},
@@ -79,15 +78,15 @@ func TestClick_TieGoesToTheLowerPosition(t *testing.T) {
 		enemies[2].hurt = 100
 		// The body reaches one pixel further on one side, so the middle is found by trying.
 		ties := 0
-		for x := range screenWidth {
-			click := image.Pt(x, middleOf(enemies[0]).Y)
-			p, q := aimAt(ranked{enemies[0], 1}, click), aimAt(ranked{enemies[1], 2}, click)
+		for x := range boardWidth {
+			cursor := image.Pt(x, middleOf(enemies[0]).Y)
+			p, q := aimAt(ranked{enemies[0], 1}, cursor), aimAt(ranked{enemies[1], 2}, cursor)
 			if p.outside != q.outside || p.middle != q.middle {
 				continue
 			}
 			ties++
-			if foe, ok := aimedAt(click, a, enemies); !ok || foe.position != 1 {
-				t.Errorf("%s: a click in the middle hits position %d, want 1", name, foe.position)
+			if foe, ok := aimedAt(cursor, a, enemies); !ok || foe.position != 1 {
+				t.Errorf("%s: an attack in the middle hits position %d, want 1", name, foe.position)
 			}
 		}
 		if ties == 0 {
@@ -96,16 +95,19 @@ func TestClick_TieGoesToTheLowerPosition(t *testing.T) {
 	}
 }
 
-func TestClick_OnlyNextToTheAdventurer(t *testing.T) {
-	// The second enemy is in the same army, but two tiles from the adventurer.
-	g := skirmishGame(t, 100, image.Pt(6, 5), image.Pt(7, 5), image.Pt(5, 9))
-	g.playTick(clickOn(g.enemies[2]))
-	if g.player.recovery != 0 || g.enemies[2].hurt != 0 {
-		t.Error("a click on an enemy far away counted as an attack")
+func TestAttack_OnlyNextToTheAdventurer(t *testing.T) {
+	g := skirmishGame(t, 100, image.Pt(7, 5), image.Pt(5, 9))
+	g.playTick(attackAt(g.enemies[0]))
+	if g.player.recovery != 0 || len(g.skirmishes) != 0 || !slices.Equal(hurts(g.enemies), []int{0, 0}) {
+		t.Error("an attack with nobody next to the adventurer counted")
 	}
-	// This click is next to the first one, and hits that one, though the second is closer.
-	g.playTick(clickOn(g.enemies[1]))
-	if got := hurts(g.enemies); !slices.Equal(got, []int{10, 0, 0}) {
+}
+
+func TestAttack_NotOnOthersOfTheArmy(t *testing.T) {
+	// The second enemy is in the same army and at the cursor, but two tiles from the adventurer.
+	g := skirmishGame(t, 100, image.Pt(6, 5), image.Pt(7, 5))
+	g.playTick(attackAt(g.enemies[1]))
+	if got := hurts(g.enemies); !slices.Equal(got, []int{10, 0}) {
 		t.Errorf("enemies lost %v, want only the one next to the adventurer hit", got)
 	}
 	// Only that one is close enough to fight back.
@@ -114,23 +116,13 @@ func TestClick_OnlyNextToTheAdventurer(t *testing.T) {
 	}
 }
 
-func TestClick_BossByHisHead(t *testing.T) {
-	// He is twice as tall as others, so his head is well above his tiles.
-	boss := NewBoss(testEntity, image.Pt(5, 4))
-	a := adventurerOn(image.Pt(5, 5))
-	click := image.Pt(middleOf(boss).X, boss.body().Min.Y+2)
-	if _, ok := aimedAt(click, a, []*Enemy{boss}); !ok {
-		t.Error("a click on the boss's head missed him")
-	}
-}
-
-func TestClick_AttacksInEveryPhase(t *testing.T) {
+func TestAttack_InEveryPhase(t *testing.T) {
 	g := skirmishGame(t, 1000, image.Pt(6, 5))
 	for p := PhaseStart; p <= PhaseEnd; p++ {
 		playUntil(t, g, p)
 		g.player.recovery = 0
 		before := g.enemies[0].hurt
-		g.playTick(clickOn(g.enemies[0]))
+		g.playTick(attackAt(g.enemies[0]))
 		if g.enemies[0].hurt != before+10 {
 			t.Errorf("%v: enemy lost %d, want 10", p, g.enemies[0].hurt-before)
 		}
@@ -140,7 +132,7 @@ func TestClick_AttacksInEveryPhase(t *testing.T) {
 	}
 }
 
-func TestClick_NoFasterThanTheAttackSpeed(t *testing.T) {
+func TestAttack_NoFasterThanTheAttackSpeed(t *testing.T) {
 	for _, speed := range []AttackSpeed{AttackSlow, AttackNormal, AttackFast} {
 		t.Run(speed.String(), func(t *testing.T) {
 			g := skirmishGame(t, 1000, image.Pt(6, 5))
@@ -149,7 +141,7 @@ func TestClick_NoFasterThanTheAttackSpeed(t *testing.T) {
 			var at []int
 			for tick := range phases[PhaseStandby].ticks {
 				before := g.enemies[0].hurt
-				g.playTick(clickOn(g.enemies[0]))
+				g.playTick(attackAt(g.enemies[0]))
 				if g.enemies[0].hurt > before {
 					at = append(at, tick)
 				}
@@ -168,21 +160,21 @@ func TestClick_NoFasterThanTheAttackSpeed(t *testing.T) {
 	}
 }
 
-func TestClick_LimitedInTheCombatPhase(t *testing.T) {
+func TestAttack_LimitedInTheCombatPhase(t *testing.T) {
 	g := skirmishGame(t, 1000, image.Pt(6, 5))
 	playUntil(t, g, PhaseCombat)
 	for g.phases.current == PhaseCombat {
-		g.playTick(clickOn(g.enemies[0]))
+		g.playTick(attackAt(g.enemies[0]))
 	}
 	if got, want := g.battle.army.strikes, AttackNormal.attacks(); got != want {
 		t.Errorf("attacked %d times, want %d", got, want)
 	}
 }
 
-func TestClick_WaitsForTheLastAttack(t *testing.T) {
+func TestAttack_WaitsForTheLastAttack(t *testing.T) {
 	g := skirmishGame(t, 100, image.Pt(6, 4), image.Pt(6, 6))
-	g.playTick(clickOn(g.enemies[0]))
-	g.playTick(clickOn(g.enemies[1]))
+	g.playTick(attackAt(g.enemies[0]))
+	g.playTick(attackAt(g.enemies[1]))
 	if got := hurts(g.enemies); !slices.Equal(got, []int{10, 0}) {
 		t.Fatalf("enemies lost %v right away", got)
 	}
@@ -194,7 +186,7 @@ func TestClick_WaitsForTheLastAttack(t *testing.T) {
 	}
 }
 
-func TestSkirmish_NobodyAttacksWithoutAClick(t *testing.T) {
+func TestSkirmish_NobodyAttacksWithoutAnOrder(t *testing.T) {
 	g := skirmishGame(t, 100, image.Pt(6, 5))
 	for g.phases.current != PhaseCombat {
 		g.playTick(Orders{})
@@ -211,7 +203,7 @@ func TestSkirmish_NobodyAttacksWithoutAClick(t *testing.T) {
 func TestSkirmish_LastsUntilTheAdventurerLeaves(t *testing.T) {
 	g := skirmishGame(t, 100, image.Pt(6, 5))
 	playUntil(t, g, PhaseStandby)
-	g.playTick(clickOn(g.enemies[0]))
+	g.playTick(attackAt(g.enemies[0]))
 	for range 100 {
 		g.playTick(Orders{})
 	}
@@ -236,7 +228,7 @@ func TestSkirmish_UnitsStayOut(t *testing.T) {
 		g.crowd.addUnit(u)
 	}
 	playUntil(t, g, PhaseStandby)
-	g.playTick(clickOn(g.enemies[0]))
+	g.playTick(attackAt(g.enemies[0]))
 	for g.phases.current == PhaseStandby {
 		g.playTick(Orders{})
 	}
@@ -248,7 +240,7 @@ func TestSkirmish_UnitsStayOut(t *testing.T) {
 func TestSkirmish_FallenLeaveOnceTheyAreDown(t *testing.T) {
 	g := skirmishGame(t, 10, image.Pt(6, 5))
 	playUntil(t, g, PhaseStandby)
-	g.playTick(clickOn(g.enemies[0]))
+	g.playTick(attackAt(g.enemies[0]))
 	ticks := 0
 	for len(g.enemies) > 0 {
 		if g.phases.current != PhaseStandby {
@@ -268,13 +260,13 @@ func TestSkirmish_FallenLeaveOnceTheyAreDown(t *testing.T) {
 func TestSkirmish_AdventurerCanFall(t *testing.T) {
 	g := skirmishGame(t, 100, image.Pt(6, 5))
 	g.player.Health = 1
-	g.playTick(clickOn(g.enemies[0]))
+	g.playTick(attackAt(g.enemies[0]))
 	if g.player.healthLeft() != 0 || g.enemies[0].hurt != 10 {
 		t.Fatal("want both attacks to land")
 	}
 	x := g.player.x
 	for range 100 {
-		o := clickOn(g.enemies[0])
+		o := attackAt(g.enemies[0])
 		o.dir, o.walking = DirLeft, true
 		g.playTick(o)
 	}
@@ -317,7 +309,7 @@ func TestBattle_AdventurerJoinsLate(t *testing.T) {
 	for g.player.tile().X < 5 {
 		g.playTick(Orders{dir: DirRight, walking: true})
 	}
-	g.playTick(clickOn(g.enemies[0]))
+	g.playTick(attackAt(g.enemies[0]))
 	b := g.battle
 	b.tally()
 	if len(g.skirmishes) != 0 || len(b.round[0].members) != 2 || b.army.strikes != 2 || g.enemies[0].hurt != 11 {

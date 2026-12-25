@@ -28,7 +28,8 @@ var phases = [...]struct {
 	PhaseMain: {"Main", 120},
 	// The last part is for those who fall at the end.
 	PhaseCombat: {"Combat", combatSteps*stepTicks + 48},
-	PhaseSecond: {"Second", 5},
+	// This is the second main phase, for recruiting. Units don't move in it.
+	PhaseSecond: {"Second main", 120},
 	PhaseEnd:    {"End", 5},
 }
 

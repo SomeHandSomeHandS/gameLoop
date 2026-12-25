@@ -20,6 +20,10 @@ type Unit struct {
 	// the same when the unit is standing on a tile.
 	from, to image.Point
 	heading  Dir
+
+	// waiting is whether the unit was recruited as a new one and can't move yet, which it
+	// can after the next standby phase.
+	waiting bool
 }
 
 // NewUnit places an army unit on a tile.

@@ -3,8 +3,8 @@ package game
 import "image"
 
 const (
-	mapWidth  = screenWidth / tileSize
-	mapHeight = screenHeight / tileSize
+	mapWidth  = boardWidth / tileSize
+	mapHeight = boardHeight / tileSize
 
 	// unreachable marks a tile that has no way to any end point.
 	unreachable = -1
