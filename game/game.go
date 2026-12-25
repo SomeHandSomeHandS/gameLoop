@@ -139,11 +139,11 @@ func (g *Game) nextLevel() {
 }
 
 // startLevel puts new units and enemies on the current level and starts over
-// from the start phase. The adventurer leaves its army behind on the last level.
+// from the start phase. The adventurer leaves its armies behind on the last level.
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
 	g.ground = NewGround(g.levels.current)
-	g.player.army = Army{}
+	g.player.leaveArmies()
 	g.player.scene = scene{}
 	g.phases = PhaseLoop{}
 	g.battle = nil
@@ -268,8 +268,8 @@ func (g *Game) Update() error {
 		if p, ok := leftClick(); ok {
 			g.click(p, &orders)
 		}
-		if tile, ok := blockedTileClick(); ok {
-			g.toggleBlocked(tile)
+		if shouldToggleBlocked(inpututil.IsKeyJustPressed) {
+			g.toggleBlocked(image.Pt(ebiten.CursorPosition()).Div(tileSize))
 		}
 		g.playTick(orders)
 
@@ -294,6 +294,13 @@ func (g *Game) playTick(o Orders) {
 	}
 	// The adventurer can walk and attack in every phase, and everyone else only in theirs.
 	g.player.Walk(o.dir, o.walking)
+	// Armies take these orders at any time, but carry them out only in the main phase.
+	if o.toggleAttached {
+		g.player.ToggleAttached()
+	}
+	if o.moving {
+		g.player.Move(o.goal)
+	}
 	if g.phases.current == PhaseMain {
 		g.move()
 	} else {
@@ -382,7 +389,7 @@ func (g *Game) removeFallen() {
 
 	fallenUnit := func(u *Unit) bool { return fallen(u) }
 	g.units = slices.DeleteFunc(g.units, fallenUnit)
-	g.player.army.units = slices.DeleteFunc(g.player.army.units, fallenUnit)
+	g.player.removeUnits(fallenUnit)
 	g.crowd.members = slices.DeleteFunc(g.crowd.members, func(m occupant) bool {
 		return fallen(m) && m != occupant(g.player)
 	})
@@ -407,8 +414,8 @@ func (g *Game) move() {
 	if g.phases.starting() {
 		for _, u := range g.units {
 			speed := u.Speed
-			if u.leader != nil {
-				speed = u.leader.army.speed()
+			if u.army != nil {
+				speed = u.army.speed()
 			}
 			u.tilesLeft = tilesPerTurn(speed)
 			if u.waiting {
@@ -422,9 +429,9 @@ func (g *Game) move() {
 		u.tilesLeft = min(u.tilesLeft, inTime)
 	}
 
-	g.player.LeadArmy(g.route, g.ground)
+	g.player.LeadArmies(g.route, g.ground)
 	for _, u := range g.units {
-		if u.leader == nil {
+		if u.army == nil {
 			u.Update(g.route)
 		}
 	}
@@ -435,12 +442,16 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.drawBlockedTiles(screen)
 	g.drawStarts(screen)
 	g.drawSelected(screen)
+	g.drawGoal(screen)
 
 	for _, m := range g.crowd.drawOrder() {
-		if u, ok := m.(*Unit); ok && u.leader != nil {
+		if u, ok := m.(*Unit); ok && u.army != nil {
 			c := armyColor
 			if u.waiting {
 				c = waitingColor
+			}
+			if u.army == g.player.active {
+				drawActiveMark(screen, &u.Entity)
 			}
 			drawMark(screen, &u.Entity, c)
 		}
@@ -459,6 +470,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 
 	drawPositions(screen, g.player.ranks())
+	for _, army := range g.player.detachedRanks() {
+		drawPositions(screen, army)
+	}
 	for _, army := range enemyArmies(g.enemies) {
 		drawPositions(screen, army)
 	}
@@ -519,6 +533,20 @@ func drawMark(screen *ebiten.Image, e *Entity, c color.Color) {
 	width := float32(14 * e.Size.scale())
 	x, y := e.drawnFeet()
 	vector.FillRect(screen, float32(x)-width/2, float32(y)-1, width, height, c, false)
+}
+
+// drawActiveMark puts a line around the mark of a unit in the active army.
+func drawActiveMark(screen *ebiten.Image, e *Entity) {
+	width := float32(14*e.Size.scale()) + 2
+	x, y := e.drawnFeet()
+	vector.FillRect(screen, float32(x)-width/2, float32(y)-2, width, 5, activeColor, false)
+}
+
+// drawGoal outlines the tile that the active army was sent to.
+func (g *Game) drawGoal(screen *ebiten.Image) {
+	if army := g.player.active; army != nil && army.command == CommandMove {
+		outlineTile(screen, army.goal, 3, activeColor)
+	}
 }
 
 // drawBlockedTiles shades the tiles that were blocked during play.

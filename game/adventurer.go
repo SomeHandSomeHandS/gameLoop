@@ -3,9 +3,11 @@ package game
 import (
 	"image"
 	"math"
+	"slices"
 )
 
-// Adventurer is an entity that a player controls. It leads exactly one army.
+// Adventurer is an entity that a player controls. It can have several armies,
+// of which only one is attached to it.
 type Adventurer struct {
 	Entity
 
@@ -13,40 +15,121 @@ type Adventurer struct {
 	// so the army knows where behind and in front are.
 	heading Dir
 
-	army Army
+	armies []*Army
+	// active is the army that the player's commands go to. It is nil only without armies.
+	active *Army
+	// formation is the command to follow that an army gets when it is attached.
+	formation Command
 }
 
-// NewAdventurer places an adventurer at x, y, standing idle, with an empty army.
+// NewAdventurer places an adventurer at x, y, standing idle, without an army.
 func NewAdventurer(entity Entity, x, y float64) *Adventurer {
 	return &Adventurer{Entity: entity.placedAt(x, y), heading: DirRight}
 }
 
-// Recruit adds the units within reach to the adventurer's army. Units that are
+// Recruit adds the units within reach to the adventurer's attached army. Units that are
 // already in an army stay in it.
 func (a *Adventurer) Recruit(units []*Unit) {
 	for _, u := range units {
-		if u.leader == nil && a.reaches(u) {
+		if u.army == nil && a.reaches(u) {
 			a.enlist(u)
 		}
 	}
 }
 
-// enlist puts a unit that has no leader last in the adventurer's army.
+// enlist puts a unit that isn't in an army last in the attached one. If there is none, the
+// unit starts a new army, which is attached.
 func (a *Adventurer) enlist(u *Unit) {
-	u.leader = a
-	a.army.units = append(a.army.units, u)
+	army := a.attached()
+	if army == nil {
+		army = &Army{leader: a, number: a.freeNumber(), command: a.formation}
+		a.armies = append(a.armies, army)
+		if a.active == nil {
+			a.active = army
+		}
+	}
+	u.army = army
+	army.units = append(army.units, u)
 }
 
-// Command tells the adventurer's own army what to do. Units recruited later do
-// the same.
+// freeNumber returns the lowest number that no army has.
+func (a *Adventurer) freeNumber() int {
+	n := 1
+	for slices.ContainsFunc(a.armies, func(army *Army) bool { return army.number == n }) {
+		n++
+	}
+	return n
+}
+
+// attached returns the army that follows the adventurer, or nil. There is never more than one.
+func (a *Adventurer) attached() *Army {
+	for _, army := range a.armies {
+		if army.attached() {
+			return army
+		}
+	}
+	return nil
+}
+
+// Command tells the active army what to do. A command to follow attaches it, and any army that
+// was attached before stops. The other commands detach it. How to follow is also remembered for
+// the next army that is attached.
 func (a *Adventurer) Command(c Command) {
-	a.army.command = c
+	if c.follows() {
+		a.formation = c
+	}
+	if a.active == nil {
+		return
+	}
+	if old := a.attached(); c.follows() && old != nil && old != a.active {
+		old.command = CommandStop
+	}
+	a.active.command = c
 }
 
-// LeadArmy moves the adventurer's army one tick, following its command. route is
+// Move sends the active army to a tile, which detaches it.
+func (a *Adventurer) Move(goal image.Point) {
+	a.Command(CommandMove)
+	if a.active != nil {
+		a.active.goal = goal
+	}
+}
+
+// ToggleAttached detaches the active army if it is attached, so that it stops, and attaches it
+// if it isn't.
+func (a *Adventurer) ToggleAttached() {
+	if a.active != nil && a.active.attached() {
+		a.Command(CommandStop)
+	} else {
+		a.Command(a.formation)
+	}
+}
+
+// removeUnits takes units out of the adventurer's armies, and disbands those left empty.
+func (a *Adventurer) removeUnits(remove func(*Unit) bool) {
+	for _, army := range a.armies {
+		army.units = slices.DeleteFunc(army.units, remove)
+	}
+	a.armies = slices.DeleteFunc(a.armies, func(army *Army) bool { return len(army.units) == 0 })
+	if !slices.Contains(a.armies, a.active) {
+		a.active = a.attached()
+		if a.active == nil && len(a.armies) > 0 {
+			a.active = a.armies[0]
+		}
+	}
+}
+
+// leaveArmies has the adventurer start over without any army.
+func (a *Adventurer) leaveArmies() {
+	a.armies, a.active, a.formation = nil, nil, CommandFollowBehind
+}
+
+// LeadArmies moves the adventurer's armies one tick, following their commands. route is
 // the way to the level's end points, and ground is where units can follow.
-func (a *Adventurer) LeadArmy(route, ground *Route) {
-	a.army.update(a, route, ground)
+func (a *Adventurer) LeadArmies(route, ground *Route) {
+	for _, army := range a.armies {
+		army.update(route, ground)
+	}
 }
 
 // occupied returns the tile that the adventurer stands on.

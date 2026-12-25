@@ -13,8 +13,8 @@ const (
 type Unit struct {
 	Entity
 
-	// leader is the adventurer whose army the unit is in, or nil.
-	leader *Adventurer
+	// army is the one that the unit was recruited into, or nil.
+	army *Army
 
 	// from is the tile last stood on, and to is the one being walked to. They are
 	// the same when the unit is standing on a tile.
@@ -43,10 +43,10 @@ func NewUnits(entity Entity, starts []image.Point) []*Unit {
 
 // pace returns the slowest speed that the unit might walk at.
 func (u *Unit) pace() float64 {
-	if u.leader == nil {
+	if u.army == nil {
 		return u.Speed
 	}
-	return min(u.leader.army.speed(), u.leader.Speed)
+	return min(u.army.speed(), u.army.leader.Speed)
 }
 
 // Halt keeps the unit where it is, even between two tiles.

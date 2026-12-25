@@ -99,10 +99,7 @@ func TestFight_OnlyThoseNextToTheEnemyTakePart(t *testing.T) {
 	a.Entity.Stats = fighter(1, 0).Stats
 	a.Health = 100
 	units := armyOn(10, image.Pt(3, 6), image.Pt(5, 5))
-	for _, u := range units {
-		u.leader = a
-		a.army.units = append(a.army.units, u)
-	}
+	giveArmy(a, CommandFollowBehind, units...)
 	enemies := testEnemies(100, image.Pt(6, 5), image.Pt(6, 6), image.Pt(7, 6))
 	for _, e := range enemies {
 		e.Strength = 7
@@ -134,7 +131,7 @@ func TestAdventurer_RanksMoveUp(t *testing.T) {
 		}
 	}
 	check(&a.Entity, &units[0].Entity, &units[1].Entity, &units[2].Entity)
-	a.army.units = slices.Delete(a.army.units, 1, 2)
+	a.removeUnits(func(u *Unit) bool { return u == units[1] })
 	check(&a.Entity, &units[0].Entity, &units[2].Entity)
 }
 

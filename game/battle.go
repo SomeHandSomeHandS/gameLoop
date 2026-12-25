@@ -14,7 +14,7 @@ type battle struct {
 	// rounds is how many times a group of fights ran at once.
 	rounds int
 
-	// army is the adventurer with its units, and unrecruited is all the other units.
+	// army is the adventurer with all its armies, and unrecruited is all the other units.
 	army, unrecruited side
 	// boss and enemies are the other side: the boss, and everyone else.
 	boss, enemies side
@@ -49,6 +49,10 @@ func newBattle(turn int, roll roller, a *Adventurer, units []*Unit, enemies []*E
 	}
 	foes := enemyArmies(enemies)
 	b.findFights(&b.army, b.friends, foes)
+	for _, army := range a.detachedRanks() {
+		b.friends = append(b.friends, army...)
+		b.findFights(&b.army, army, foes)
+	}
 	for _, army := range armiesOf(b.loners) {
 		b.findFights(&b.unrecruited, army, foes)
 	}
@@ -59,7 +63,7 @@ func newBattle(turn int, roll roller, a *Adventurer, units []*Unit, enemies []*E
 func withoutLeader(units []*Unit) []*Unit {
 	var loners []*Unit
 	for _, u := range units {
-		if u.leader == nil {
+		if u.army == nil {
 			loners = append(loners, u)
 		}
 	}

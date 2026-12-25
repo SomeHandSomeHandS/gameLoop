@@ -111,6 +111,11 @@ func standing(enemies []*Enemy) []*Enemy {
 
 // adjacent reports whether two tiles touch, at a side or a corner.
 func adjacent(p, q image.Point) bool {
+	return tilesApart(p, q) == 1
+}
+
+// tilesApart returns how many steps it is from p to q, when diagonal ones count too.
+func tilesApart(p, q image.Point) int {
 	d := p.Sub(q)
-	return max(d.X, -d.X, d.Y, -d.Y) == 1
+	return max(d.X, -d.X, d.Y, -d.Y)
 }

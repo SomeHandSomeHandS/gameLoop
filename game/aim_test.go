@@ -222,8 +222,7 @@ func TestSkirmish_LastsUntilTheAdventurerLeaves(t *testing.T) {
 func TestSkirmish_UnitsStayOut(t *testing.T) {
 	g := skirmishGame(t, 1000, image.Pt(6, 5))
 	g.units = armyOn(10, image.Pt(5, 5), image.Pt(5, 4))
-	g.units[0].leader = g.player
-	g.player.army = Army{units: g.units[:1], command: CommandStop}
+	giveArmy(g.player, CommandStop, g.units[0])
 	for _, u := range g.units {
 		g.crowd.addUnit(u)
 	}
@@ -279,10 +278,9 @@ func TestBattle_AdventurerWalksAway(t *testing.T) {
 	g := skirmishGame(t, 100, image.Pt(6, 5))
 	g.enemies[0].AttackSpeed = AttackFast
 	unit := armyOn(1, image.Pt(7, 5))[0]
-	unit.leader = g.player
 	g.units = []*Unit{unit}
 	g.crowd.addUnit(unit)
-	g.player.army = Army{units: g.units, command: CommandStop}
+	giveArmy(g.player, CommandFollowBehind, unit)
 	playUntil(t, g, PhaseCombat)
 	g.playTick(Orders{})
 	if g.player.hurt != 1 || unit.hurt != 0 {
@@ -301,9 +299,8 @@ func TestBattle_AdventurerJoinsLate(t *testing.T) {
 	g := skirmishGame(t, 100, image.Pt(6, 5))
 	unit := armyOn(1, image.Pt(7, 5))[0]
 	g.units = []*Unit{unit}
-	unit.leader = g.player
 	g.crowd.addUnit(unit)
-	g.player.army = Army{units: g.units, command: CommandStop}
+	giveArmy(g.player, CommandStop, unit)
 	g.player.x, g.player.y = unitPosition(image.Pt(3, 5))
 	playUntil(t, g, PhaseCombat)
 	for g.player.tile().X < 5 {

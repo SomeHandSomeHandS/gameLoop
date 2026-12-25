@@ -63,7 +63,7 @@ func TestClick_ShowsTheArmyOnTheTile(t *testing.T) {
 		want []string
 	}{
 		{image.Pt(6, 5), []string{"Enemies: 1 of 2 here", "HP 170/200"}},
-		{image.Pt(5, 5), []string{"'s army: 2 of 2 here", "Unrecruited: 1 of 1 here", "HP 1/1, weight 0.00"}},
+		{image.Pt(5, 5), []string{" and Army 1: 2 of 2 here", "Unrecruited: 1 of 1 here", "HP 1/1, weight 0.00"}},
 		{image.Pt(1, 8), []string{"Tile 1, 8", "Nobody is here"}},
 	} {
 		g.click(corner(tt.tile).Add(image.Pt(15, 15)), &Orders{})
@@ -105,8 +105,8 @@ func TestRecruitNew_OnlyInMainPhasesAtTheActiveStart(t *testing.T) {
 		if p == PhaseMain || p == PhaseSecond {
 			want++
 		}
-		if len(g.units) != want || len(g.player.army.units) != want {
-			t.Errorf("%v: got %d units and %d in the army, want %d", p, len(g.units), len(g.player.army.units), want)
+		if len(g.units) != want || want > 0 && len(g.player.attached().units) != want {
+			t.Errorf("%v: got %d units, want %d, all in the attached army", p, len(g.units), want)
 		}
 		if len(g.units) > before && g.units[before].to != start {
 			t.Errorf("%v: new unit is on %v, want %v", p, g.units[before].to, start)
@@ -182,24 +182,30 @@ func TestStart_IsOffOnANewMap(t *testing.T) {
 func TestButtons_DoWhatTheirKeysDo(t *testing.T) {
 	g := newTestGame(t)
 	g.click(corner(g.levels.current.Starts[0]), &Orders{})
-	press(t, g, "3")
-	if g.player.army.command != CommandFollowBehind {
+	press(t, g, "2")
+	if g.player.formation != CommandFollowBehind {
 		t.Error("a command worked in the start phase")
 	}
 	playUntil(t, g, PhaseStandby)
-	press(t, g, "3")
-	if g.player.army.command != CommandStop {
-		t.Errorf("army has command %v, want stop", g.player.army.command)
-	}
+	press(t, g, "2")
 	g.player.x, g.player.y = g.units[0].x, g.units[0].y
 	press(t, g, "R")
-	recruited := len(g.player.army.units)
-	if recruited == 0 {
-		t.Error("nobody joined the army")
+	army := g.player.attached()
+	if army == nil || army.command != CommandFollowInFront {
+		t.Fatalf("got army %+v, want one that follows in front", army)
+	}
+	recruited := len(army.units)
+	press(t, g, "3")
+	if army.command != CommandStop {
+		t.Errorf("army has command %v, want stop", army.command)
+	}
+	press(t, g, "T")
+	if !army.attached() {
+		t.Error("the army wasn't attached")
 	}
 	playUntil(t, g, PhaseSecond)
 	press(t, g, "Shift")
-	if got := len(g.player.army.units); got != recruited+1 {
+	if got := len(army.units); got != recruited+1 {
 		t.Errorf("army has %d units, want %d", got, recruited+1)
 	}
 }
@@ -238,14 +244,26 @@ func TestPanel_EverythingFits(t *testing.T) {
 	loner := NewUnit(g.entities.units[startUnit], *g.start)
 	g.addUnit(loner)
 	g.player.x, g.player.y = loner.x, loner.y
-	g.player.army.command = CommandMarch
+	giveArmy(g.player, CommandStop, loner).number = 10
+	// Several armies on one tile are more than fit with all their details.
+	for range 2 {
+		u := NewUnit(g.entities.units[startUnit], *g.start)
+		g.addUnit(u)
+		giveArmy(g.player, CommandMove, u).goal = *g.start
+	}
+	g.player.Recruit(g.units)
 	for range 2 {
 		for range 3 * 700 {
 			g.playTick(Orders{newUnit: true})
 			message, _ := g.canRecruitNew()
 			check("recruiting", []string{message}, recruitTop, buttonsTop)
 			check("phase", g.phaseLines(), phaseTop, barTop)
-			check("army", g.player.army.lines(), armyTop, tileTop)
+			check("army", g.armyLines(), armyTop, tileTop)
+			for _, army := range g.player.armies {
+				if status := army.lines()[1]; panelLeft+len(status)*charWidth > attachLeft {
+					t.Errorf("%q runs into the button", status)
+				}
+			}
 			check("tile", g.selectedLines(), tileTop, battleTop)
 			if b := g.liveBattle(); b != nil {
 				check("battle", b.lines(), battleTop, recruitTop)

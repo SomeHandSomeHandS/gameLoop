@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -14,9 +15,20 @@ func adventurerOn(tile image.Point) *Adventurer {
 	return NewAdventurer(testEntity, x, y)
 }
 
+// giveArmy puts units in a new army of the adventurer, with a command.
+func giveArmy(a *Adventurer, command Command, units ...*Unit) *Army {
+	army := &Army{leader: a, number: a.freeNumber(), units: units, command: command}
+	for _, u := range units {
+		u.army = army
+	}
+	a.armies = append(a.armies, army)
+	a.active = army
+	return army
+}
+
 func lead(a *Adventurer, r *Route, ticks int) {
 	for range ticks {
-		a.LeadArmy(r, r)
+		a.LeadArmies(r, r)
 	}
 }
 
@@ -27,15 +39,15 @@ func TestRecruit(t *testing.T) {
 
 	a.Recruit(units)
 	a.Recruit(units)
-	if len(a.army.units) != 1 || a.army.units[0] != near || near.leader != a {
-		t.Fatalf("got army %v, want only the near unit, once", a.army.units)
+	if len(a.armies) != 1 || !slices.Equal(a.armies[0].units, []*Unit{near}) || near.army != a.attached() {
+		t.Fatalf("got armies %v, want one with only the near unit, once", a.armies)
 	}
-	if far.leader != nil {
+	if far.army != nil {
 		t.Fatal("recruited a unit out of reach")
 	}
 
 	b.Recruit(units)
-	if len(b.army.units) != 0 || near.leader != a {
+	if len(b.armies) != 0 || near.army != a.armies[0] {
 		t.Fatal("took a unit from another adventurer's army")
 	}
 }
@@ -87,7 +99,7 @@ func TestArmy_FollowsMovingAdventurer(t *testing.T) {
 	a.Recruit([]*Unit{u})
 	for range 5 * ticksPerTile {
 		a.Walk(DirRight, true)
-		a.LeadArmy(r, r)
+		a.LeadArmies(r, r)
 	}
 	a.Walk(0, false)
 	lead(a, r, 2*ticksPerTile)
@@ -106,7 +118,7 @@ func TestArmy_FasterUnitsRunSteadily(t *testing.T) {
 		a.Command(command)
 		for tick := range 100 {
 			a.Walk(DirRight, true)
-			a.LeadArmy(r, r)
+			a.LeadArmies(r, r)
 			// The first tiles are for getting into place.
 			if tick > 3*ticksPerTile && !u.moving {
 				t.Fatalf("%v: unit stopped at tick %d while the adventurer was walking", command, tick)
@@ -135,7 +147,7 @@ func TestArmy_MovesAtSlowestSpeed(t *testing.T) {
 			for i, u := range units {
 				before[i] = [2]float64{u.x, u.y}
 			}
-			a.LeadArmy(r, r)
+			a.LeadArmies(r, r)
 			for i, u := range units {
 				moved := math.Abs(u.x-before[i][0]) + math.Abs(u.y-before[i][1])
 				if moved != slow.Speed {
@@ -156,7 +168,7 @@ func TestArmy_MovesAtSlowestSpeed(t *testing.T) {
 func TestArmy_CombinedWeight(t *testing.T) {
 	a := adventurerOn(image.Pt(5, 5))
 	a.Weight = 100
-	if got := a.army.weight(); got != 0 {
+	if got := new(Army).weight(); got != 0 {
 		t.Errorf("empty army weighs %v, want 0", got)
 	}
 	light, heavy := testEntity, testEntity
@@ -166,7 +178,7 @@ func TestArmy_CombinedWeight(t *testing.T) {
 		NewUnit(heavy, image.Pt(5, 7)),
 		NewUnit(heavy, image.Pt(14, 14)), // out of reach
 	})
-	if got := a.army.weight(); got != 3.5 {
+	if got := a.attached().weight(); got != 3.5 {
 		t.Errorf("army weighs %v, want 3.5", got)
 	}
 }
@@ -193,7 +205,7 @@ func TestArmy_CrossesGrassOnlyToFollow(t *testing.T) {
 	run := func(ticks int) {
 		t.Helper()
 		for range ticks {
-			a.LeadArmy(route, ground)
+			a.LeadArmies(route, ground)
 			for _, u := range units {
 				if ground.Blocked(u.tile()) {
 					t.Fatalf("unit walked into the wall at %v", u.tile())
@@ -226,7 +238,7 @@ func TestArmy_CrossesGrassOnlyToFollow(t *testing.T) {
 	}
 }
 
-func TestArmy_StopsWhereItIsAndCarriesOn(t *testing.T) {
+func TestArmy_StopsOnTheNextTileAndCarriesOn(t *testing.T) {
 	end := image.Pt(8, 0)
 	r := NewRoute(testLevel([]image.Point{end}))
 	a := adventurerOn(image.Pt(1, 0))
@@ -236,11 +248,8 @@ func TestArmy_StopsWhereItIsAndCarriesOn(t *testing.T) {
 	lead(a, r, ticksPerTile/2)
 
 	a.Command(CommandStop)
-	x := u.x
-	lead(a, r, ticksPerTile)
-	if u.x != x || u.moving {
-		t.Fatalf("unit went from x=%v to %v after stopping, moving=%v", x, u.x, u.moving)
-	}
+	lead(a, r, 2*ticksPerTile)
+	checkStandingOn(t, u, image.Pt(1, 0))
 
 	a.Command(CommandMarch)
 	lead(a, r, 10*ticksPerTile)
