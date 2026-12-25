@@ -13,11 +13,6 @@ import (
 
 type Mode int
 
-const (
-	screenWidth  = 240
-	screenHeight = 240
-)
-
 func loadConfig(filename string) (config models.Config, err error) {
 	config = models.Config{}
 
@@ -49,7 +44,8 @@ func main() {
 		log.Fatalf("Error loading config: %v", err)
 	}
 
-	ebiten.SetWindowSize(screenWidth*2, screenHeight*2)
+	width, height := g.Layout(0, 0)
+	ebiten.SetWindowSize(width*2, height*2)
 	ebiten.SetWindowTitle("Cool game")
 	if err := ebiten.RunGame(g); err != nil {
 		log.Fatal(err)

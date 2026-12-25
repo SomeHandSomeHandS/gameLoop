@@ -50,7 +50,7 @@ func TestInitLevels_ShippedMaps(t *testing.T) {
 
 	// A tile where the first two maps differ, so swapped files are caught.
 	const x, y = 2, 7
-	pos := y*(screenWidth/tileSize) + x
+	pos := y*(boardWidth/tileSize) + x
 
 	check := func(name string, tile int) {
 		t.Helper()

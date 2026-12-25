@@ -172,7 +172,7 @@ func TestClinkSpots_DontOverlap(t *testing.T) {
 	}
 	spots := clinkSpots(members)
 	for i, spot := range spots {
-		if !spot.In(image.Rect(0, 0, screenWidth, screenHeight)) {
+		if !spot.In(image.Rect(0, 0, boardWidth, boardHeight)) {
 			t.Errorf("clink %d is off the screen at %v", i, spot)
 		}
 		for _, other := range spots[:i] {

@@ -39,9 +39,9 @@ func TestHeldDir(t *testing.T) {
 // These are the furthest a medium adventurer can go.
 const (
 	playerMinX = -4
-	playerMaxX = screenWidth - 25
+	playerMaxX = boardWidth - 25
 	playerMinY = -9
-	playerMaxY = screenHeight - 32
+	playerMaxY = boardHeight - 32
 )
 
 func TestWalk(t *testing.T) {

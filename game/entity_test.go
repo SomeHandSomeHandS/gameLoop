@@ -174,7 +174,7 @@ func TestWalk_EverySizeStaysOnScreen(t *testing.T) {
 		a.Size = size
 		p := NewAdventurer(a, 100, 100)
 		walk := func(dir Dir) {
-			for range 2 * screenWidth {
+			for range 2 * boardWidth {
 				p.Walk(dir, true)
 			}
 		}
@@ -184,7 +184,7 @@ func TestWalk_EverySizeStaysOnScreen(t *testing.T) {
 			t.Errorf("%v: left side at %v", size, got)
 		}
 		walk(DirRight)
-		if got := p.x + 14 + bodyRight*info.scale; got != screenWidth {
+		if got := p.x + 14 + bodyRight*info.scale; got != boardWidth {
 			t.Errorf("%v: right side at %v", size, got)
 		}
 		walk(DirUp)
@@ -192,7 +192,7 @@ func TestWalk_EverySizeStaysOnScreen(t *testing.T) {
 			t.Errorf("%v: top at %v", size, got)
 		}
 		walk(DirDown)
-		if got := p.y + 32; got != screenHeight {
+		if got := p.y + 32; got != boardHeight {
 			t.Errorf("%v: feet at %v", size, got)
 		}
 	}

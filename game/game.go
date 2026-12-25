@@ -46,24 +46,30 @@ type Game struct {
 	battle *battle
 	// skirmishes are the adventurer's fights outside the battle.
 	skirmishes []skirmish
-	// ordered is the enemy that the player has clicked, until the adventurer attacks it.
+	// ordered is the enemy that the player wants to attack, until the adventurer attacks it.
 	ordered *ranked
 	// roll decides which attacks hit.
 	roll roller
 
+	// selected is the tile that the panel tells about, or nil.
+	selected *image.Point
+	// start is the active starting position, where new units come in, or nil.
+	start *image.Point
+
 	mode          Mode
 	gameOverCount int
 
-	touchIDs   []ebiten.TouchID
-	gamepadIDs []ebiten.GamepadID
-	keys       []ebiten.Key
+	keys []ebiten.Key
 }
 
 var tilesImage *ebiten.Image
 
 const (
-	screenWidth  = 240
-	screenHeight = 240
+	// The map is on the left of the screen, and the panel on the right.
+	boardWidth   = 240
+	boardHeight  = 240
+	screenWidth  = boardWidth + panelWidth
+	screenHeight = boardHeight
 
 	// The adventurer starts on the path below the house.
 	playerStartX = 114
@@ -142,6 +148,7 @@ func (g *Game) startLevel() {
 	g.phases = PhaseLoop{}
 	g.battle = nil
 	g.skirmishes, g.ordered = nil, nil
+	g.selected, g.start = nil, nil
 	g.player.recovery = 0
 	g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
 	g.units = nil
@@ -244,7 +251,7 @@ func (g *Game) Update() error {
 
 	switch g.mode {
 	case ModeTitle:
-		if g.isKeyJustPressed() || inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if _, click := leftClick(); click || attackPressed() {
 			g.mode = ModeGame
 		}
 
@@ -254,18 +261,22 @@ func (g *Game) Update() error {
 			return nil
 		}
 
-		if g.isKeyJustPressed() {
+		orders := g.input.Orders()
+		if shouldChangeLevel(inpututil.IsKeyJustPressed) {
 			g.nextLevel()
+		}
+		if p, ok := leftClick(); ok {
+			g.click(p, &orders)
 		}
 		if tile, ok := blockedTileClick(); ok {
 			g.toggleBlocked(tile)
 		}
-		g.playTick(g.input.Orders())
+		g.playTick(orders)
 
 	case ModeDefeat:
 		if shouldEndGame(inpututil.IsKeyJustPressed) {
 			g.mode = ModeGameOver
-		} else if g.isKeyJustPressed() {
+		} else if shouldRetry(inpututil.IsKeyJustPressed) {
 			g.retry()
 		}
 
@@ -285,15 +296,20 @@ func (g *Game) playTick(o Orders) {
 	g.player.Walk(o.dir, o.walking)
 	if g.phases.current == PhaseMain {
 		g.move()
+	} else {
+		for _, u := range g.units {
+			u.Halt()
+		}
+	}
+	if o.newUnit {
+		g.recruitNew()
+	}
+	if g.phases.current == PhaseMain {
 		if g.phases.ticksLeft() == 1 {
 			g.battle = nil
 			if enemies := standing(g.enemies); len(enemies) > 0 {
 				g.battle = newBattle(g.phases.number(), g.roll, g.player, g.units, enemies)
 			}
-		}
-	} else {
-		for _, u := range g.units {
-			u.Halt()
 		}
 	}
 	if g.phases.current == PhaseStandby {
@@ -302,6 +318,11 @@ func (g *Game) playTick(o Orders) {
 		}
 		if o.commanding {
 			g.player.Command(o.command)
+		}
+		if g.phases.ticksLeft() == 1 {
+			for _, u := range g.units {
+				u.waiting = false
+			}
 		}
 	}
 	g.fight(o)
@@ -390,6 +411,9 @@ func (g *Game) move() {
 				speed = u.leader.army.speed()
 			}
 			u.tilesLeft = tilesPerTurn(speed)
+			if u.waiting {
+				u.tilesLeft = 0
+			}
 		}
 	}
 	for _, u := range g.units {
@@ -409,10 +433,16 @@ func (g *Game) move() {
 func (g *Game) Draw(screen *ebiten.Image) {
 	g.levels.current.board.Draw(screen)
 	g.drawBlockedTiles(screen)
+	g.drawStarts(screen)
+	g.drawSelected(screen)
 
 	for _, m := range g.crowd.drawOrder() {
 		if u, ok := m.(*Unit); ok && u.leader != nil {
-			drawMark(screen, &u.Entity, armyColor)
+			c := armyColor
+			if u.waiting {
+				c = waitingColor
+			}
+			drawMark(screen, &u.Entity, c)
 		}
 		if e, ok := m.(*Enemy); ok {
 			drawMark(screen, &e.Entity, enemyColor)
@@ -433,29 +463,18 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		drawPositions(screen, army)
 	}
 
-	b := g.liveBattle()
-	// The battle stats stay out of the way of the enemies next to the adventurer.
-	_, playerY := g.player.feet()
-	statsAtTop := playerY > screenHeight/2
-	skirmishing := ""
-	if len(g.skirmishes) > 0 {
-		skirmishing = " (skirmish)"
-	}
-	if b == nil || !statsAtTop {
-		ebitenutil.DebugPrint(screen, fmt.Sprintf("TPS: %0.2f\nTurn: %d\nPhase: %v%s\n%v", ebiten.ActualTPS(), g.phases.number(), g.phases.current, skirmishing, &g.player.army))
-	}
 	drawClinks(screen, g.crowd.members)
-	if b != nil {
-		b.draw(screen, statsAtTop)
-	}
+	g.drawPanel(screen)
 	if g.mode == ModeDefeat {
-		ebitenutil.DebugPrintAt(screen, g.player.Name+" has fallen.\nPress Space to try again.", 45, 100)
+		ebitenutil.DebugPrintAt(screen, g.player.Name+" has fallen.\nPress Enter to try again.", 45, 100)
 	}
 }
 
 var (
 	armyColor  = color.RGBA{R: 40, G: 90, B: 220, A: 255}
 	enemyColor = color.RGBA{R: 220, G: 40, B: 40, A: 255}
+	// waitingColor is for new units that can't move yet.
+	waitingColor = color.RGBA{R: 190, G: 200, B: 220, A: 255}
 )
 
 const healthBarHeight = 3

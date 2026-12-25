@@ -2,13 +2,7 @@ package game
 
 import (
 	"fmt"
-	"image/color"
 	"slices"
-	"strings"
-
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 // battle is all the fights of one combat phase, with a line of stats for each side.
@@ -43,14 +37,10 @@ func newBattle(turn int, roll roller, a *Adventurer, units []*Unit, enemies []*E
 		unrecruited: side{name: "Unrecruited"},
 		enemies:     side{name: "Enemies"},
 		friends:     a.ranks(),
+		loners:      withoutLeader(units),
 		foes:        enemies,
 		roll:        roll,
 		attacks:     map[*Entity]int{},
-	}
-	for _, u := range units {
-		if u.leader == nil {
-			b.loners = append(b.loners, u)
-		}
 	}
 	for _, e := range enemies {
 		if e.boss {
@@ -63,6 +53,17 @@ func newBattle(turn int, roll roller, a *Adventurer, units []*Unit, enemies []*E
 		b.findFights(&b.unrecruited, army, foes)
 	}
 	return b
+}
+
+// withoutLeader returns the units that nobody has recruited.
+func withoutLeader(units []*Unit) []*Unit {
+	var loners []*Unit
+	for _, u := range units {
+		if u.leader == nil {
+			loners = append(loners, u)
+		}
+	}
+	return loners
 }
 
 // findFights puts every valid fight between one army and the enemy armies in line. Only
@@ -172,19 +173,4 @@ func (b *battle) lines() []string {
 		}
 	}
 	return lines
-}
-
-// draw shows the battle stats at the bottom of the screen, or at the top if atTop is set.
-func (b *battle) draw(screen *ebiten.Image, atTop bool) {
-	// These are the size of a character that DebugPrint draws.
-	const charWidth, lineHeight = 6, 16
-	const margin = 4
-	lines := b.lines()
-	width, height := len(lines[0])*charWidth+2*margin, len(lines)*lineHeight+margin
-	left, top := (screenWidth-width)/2, screenHeight-height-margin
-	if atTop {
-		top = margin
-	}
-	vector.FillRect(screen, float32(left), float32(top), float32(width), float32(height), color.RGBA{A: 200}, false)
-	ebitenutil.DebugPrintAt(screen, strings.Join(lines, "\n"), left+margin, top)
 }

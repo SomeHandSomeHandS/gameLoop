@@ -56,7 +56,7 @@ func clinkSpots(members []occupant) []image.Rectangle {
 		x, _ := e.drawnFeet()
 		corner := image.Pt(int(x)-size.X/2, int(e.healthBarTop())-size.Y-1)
 		// The clinks at the edges stay on the screen.
-		corner.X = min(max(corner.X, 0), screenWidth-size.X)
+		corner.X = min(max(corner.X, 0), boardWidth-size.X)
 		spot := image.Rectangle{Min: corner, Max: corner.Add(size)}
 		for i := 0; i < len(spots); i++ {
 			if spots[i].Overlaps(spot) {

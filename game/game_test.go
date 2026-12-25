@@ -17,9 +17,9 @@ func TestLayout(t *testing.T) {
 
 func TestShouldEndGame(t *testing.T) {
 	if !shouldEndGame(func(key ebiten.Key) bool {
-		return key == ebiten.KeyE
+		return key == ebiten.KeyEscape
 	}) {
-		t.Fatal("expected E to end the game")
+		t.Fatal("expected Escape to end the game")
 	}
 
 	if shouldEndGame(func(key ebiten.Key) bool {

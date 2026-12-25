@@ -39,8 +39,8 @@ func (a *Adventurer) Walk(dir Dir, walking bool) {
 	// stays on screen.
 	const feetX, feetY = bodyWidth / 2, spriteSize
 	scale := a.Size.scale()
-	a.x = min(max(a.x, bodyLeft*scale-feetX), screenWidth-bodyRight*scale-feetX)
-	a.y = min(max(a.y, bodyUp*scale-feetY), screenHeight-feetY)
+	a.x = min(max(a.x, bodyLeft*scale-feetX), boardWidth-bodyRight*scale-feetX)
+	a.y = min(max(a.y, bodyUp*scale-feetY), boardHeight-feetY)
 
 	if a.tile() != tile && a.crowd != nil && a.crowd.enemyOn(a.tile()) {
 		a.x, a.y = x, y

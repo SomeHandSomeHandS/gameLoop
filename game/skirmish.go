@@ -12,11 +12,11 @@ type skirmish struct {
 	foes []ranked
 }
 
-// order has the adventurer attack the enemy that the player clicked, as soon as it has
-// recovered from its last attack. A later order replaces one that is still waiting. A click that
-// hits nobody does nothing.
-func (g *Game) order(click image.Point) {
-	if foe, ok := aimedAt(click, g.player, g.enemies); ok {
+// order has the adventurer attack the enemy next to it that is closest to the mouse cursor, as
+// soon as it has recovered from its last attack. A later order replaces one that is still waiting.
+// With nobody next to it, it does nothing.
+func (g *Game) order(cursor image.Point) {
+	if foe, ok := aimedAt(cursor, g.player, g.enemies); ok {
 		g.ordered = &foe
 	}
 }
