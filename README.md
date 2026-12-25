@@ -25,15 +25,17 @@ go run ./cmd
 | Input | On start | While playing |
 | --- | --- | --- |
 | Space, or gamepad A/B | Start | Attack; see [Attacking](#attacking) |
-| Left click or tap | Start | On the map: show that tile in the [panel](#the-panel), and turn a [starting position](#recruiting) on or off. In the panel: press a button |
+| Left click or tap | Start | On the map: show that tile in the [panel](#the-panel), select the [army](#adventurers-and-armies) there, and turn a [starting position](#recruiting) on or off. In the panel: press a button |
 | WASD or arrow keys (hold) | Nothing | Walk, in any phase |
 | Shift | Nothing | [Recruit](#recruiting) a new unit, in the main and second main phases |
 | R | Nothing | Units on the map within 4 tiles join the army, in the standby phase |
-| 1 | Nothing | Army follows behind the adventurer; all commands are for the standby phase |
-| 2 | Nothing | Army follows in front of the adventurer |
-| 3 | Nothing | Army stops |
-| 4 | Nothing | Army marches to the end point |
-| Right click | Nothing | Block or open a path tile, which reroutes the units |
+| Right click | Nothing | Send the active [army](#adventurers-and-armies) to that tile, in any phase |
+| T | Nothing | Attach the active army to the adventurer, or detach it, in any phase |
+| 1 | Nothing | Active army follows behind the adventurer; the commands on 1 to 4 are for the standby phase |
+| 2 | Nothing | Active army follows in front of the adventurer |
+| 3 | Nothing | Active army stops |
+| 4 | Nothing | Active army marches to the end point |
+| B | Nothing | Block or open the path tile under the mouse cursor, which reroutes the units |
 | N | Nothing | Switch to the next map, up to the last one |
 | Enter | Nothing | Try again after the adventurer has fallen |
 | Escape | Nothing | Quit |
@@ -47,13 +49,14 @@ The panel on the right of the map shows, from top to bottom:
 
 - The turn, the phase, and the time until the next phase. When more fights wait for their
   round in combat, it shows the longest that it can take.
-- The size, command and weight of the adventurer's army.
+- The active army's size and weight, and whether it is attached: following, catching up, or detached
+  with what it does instead. The button next to it attaches or detaches it.
 - The tile that was last clicked, and every army with someone on it: how many of them are
   there, and the health and weight of the whole army.
 - The battle stats in the combat phase, and the controls at other times.
 - Whether a new unit can be recruited, and if not, why.
 - Buttons, which do the same as their keys. They are gray when they do nothing at the moment,
-  and the army's command has a yellow line.
+  and the active army's command has a yellow line.
 
 It is in `game/panel.go`.
 
@@ -63,7 +66,7 @@ The map's start points are also the starting positions for new units, and have a
 turns one on, which makes it green, and another click turns it off. Only one can be on at a time, so
 turning one on turns off the other. On a new map all are off.
 
-While one is on, Shift recruits a new unit there, straight into the adventurer's army. This
+While one is on, Shift recruits a new unit there, straight into the attached army, or into a new one if none is attached. This
 works only in the main and second main phases, and as long as there is room on the
 [tile](#full-tiles) and under the [friendly cap](#friendly-cap). A new unit can't move until the next
 standby phase is over, and has a pale line under it until then. It does fight if an enemy is next to it. The rules are in `game/recruit.go`.
@@ -78,7 +81,7 @@ starts over at turn 1 when the map changes.
 | Phase | Ticks | What can happen |
 | --- | --- | --- |
 | Start | 5 | Nothing yet |
-| Standby | 180 | Have units on the map join, and command the army |
+| Standby | 180 | Have units on the map join, and command the active army |
 | Main | 120 | All units move, and new ones can be [recruited](#recruiting). At the very end, the game finds the fights for combat |
 | Combat | 240 | The fights happen, and the battle stats show |
 | Second main | 120 | New units can be recruited. Units don't move |
@@ -98,7 +101,7 @@ they don't set off when there is too little time left to get to the next one.
 A unit that follows the adventurer but can't get to its place in line with the tiles and
 time it has left goes as close as it can on the sprite path, and stops there. If it is on
 the grass, it returns to the path. In the next main phase it tries again. The same limit
-goes for an army that marches: units off the path return to it first, as far as their
+goes for an army that marches or was sent to a tile: units off the path return to it first, as far as their
 speed lets them.
 
 Once the adventurer stops next to an enemy, the units that follow spread out onto free
@@ -132,7 +135,8 @@ A fight is one army against one enemy army, however many are in them, when someo
 one stands on one of the 8 tiles around someone from the other. Three against three is
 one fight. All the fights in one combat phase are the battle. These are the armies:
 
-- The adventurer and its units.
+- The adventurer and the army attached to it.
+- Each detached army.
 - Units that nobody has recruited, with those they stand together with, on the same tile
   or on tiles that touch.
 - Enemies, with those they stand together with in the same way.
@@ -145,8 +149,8 @@ fight is off if nobody left in one army stands next to someone left in the other
 is `maxFights` in `game/fight.go`.
 
 Everyone in an army has a position in it, counted from 1, and it shows next to their feet
-in the adventurer's army and in enemy armies. The adventurer is 1, followed by its units
-in the order they were recruited, also when the adventurer isn't in the fight. Enemies go by their order in the map file. When someone
+in the adventurer's armies and in enemy armies. The adventurer is 1, followed by its units
+in the order they were recruited, also when the adventurer isn't in the fight. In a detached army the first unit is 1. Enemies go by their order in the map file. When someone
 falls, the ones behind move up after the battle.
 
 Only those take part who have made it to a tile next to the other army by the end of the
@@ -206,7 +210,7 @@ were:
 
 | Line | Who it adds up |
 | --- | --- |
-| `Hero's army` | The adventurer and the units it has recruited, near the enemy or not |
+| `Hero's army` | The adventurer and all its armies, near the enemy or not |
 | `Unrecruited` | The units that nobody has recruited |
 | `Red Knight` | The boss |
 | `Enemies` | All other enemies |
@@ -249,7 +253,7 @@ All maps share it, and every tile number used in a map has to be in it.
 | --- | --- |
 | `name` | What the tile is |
 | `sprites` | The tile numbers that show it, counted across the tile sheet from 0 at the top left |
-| `spritePath` | Units keep to these tiles, like the dirt path, except when following an adventurer |
+| `spritePath` | Units keep to these tiles, like the dirt path, except when following an adventurer or sent to a tile |
 | `canBecomeSpritePath` | It can be turned into a sprite path, like grass |
 | `traversable` | It can be crossed, unlike a house. A sprite path has to be traversable |
 | `capacity` | How much space it has for entities, more than 0. Optional, 3 if left out |
@@ -334,10 +338,25 @@ and weight of each size.
 Adventurers and army units are both entities, so they have the same properties. A
 player controls an adventurer, while units walk by themselves.
 
-Each adventurer leads one army. It can recruit only units that nobody has recruited
-yet, and its commands reach only its own army. A blue line marks recruited units,
-and the [panel](#the-panel) shows the army's size, command and weight. Every map starts with new units
-and an empty army.
+An adventurer can have several armies, but only one can be attached to it. It can recruit only
+units that nobody has recruited yet. They join the attached army, or start a new one if there is none.
+A blue line marks recruited units. Every map starts with new units and no army. An army that has
+lost all its units is gone.
+
+Orders go to the active army, whose blue lines have a green edge. A left click on a tile makes the army there the
+active one; if there are several, clicking again goes on to the next. The adventurer's own tile counts for
+the attached army.
+
+- An attached army follows the adventurer, behind or in front, or is still catching up. Attaching
+  an army detaches the one that was attached before, which then stops.
+- A detached army does what it was last told: stop, march to the end point, or go to a tile. Each of
+  those orders also detaches an attached army.
+
+An army that was sent to a tile stays there. It can cross grass. Units that don't fit on the tile, or can't get
+there, go to the closest ones. On an enemy's tile or next to one, they spread out around that enemy army
+to fight it. All of this takes place in the main phase, within the army's speed, whenever the order was given. If
+the tile is too far for one turn, they stop on the sprite path on the way, and on the grass only where no path
+gets them closer. The rules are in `game/adventurer.go`, `game/army.go` and `game/move.go`.
 
 An army moves at the speed of its slowest unit, whether it follows or marches. Its
 weight is that of all its units together, without the adventurer.

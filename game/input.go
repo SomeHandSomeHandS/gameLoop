@@ -68,6 +68,13 @@ type Orders struct {
 	command    Command
 	commanding bool
 
+	// toggleAttached attaches the active army to the adventurer, or detaches it.
+	toggleAttached bool
+
+	// goal is the tile to send the active army to, and only set while moving.
+	goal   image.Point
+	moving bool
+
 	// target is where on the screen the mouse cursor is, and only set while attacking.
 	target    image.Point
 	attacking bool
@@ -80,6 +87,8 @@ func (i *Input) Orders() Orders {
 	o.recruit = shouldRecruit(inpututil.IsKeyJustPressed)
 	o.newUnit = shouldRecruitNew(inpututil.IsKeyJustPressed)
 	o.command, o.commanding = pressedCommand(inpututil.IsKeyJustPressed)
+	o.toggleAttached = shouldToggleAttached(inpututil.IsKeyJustPressed)
+	o.goal, o.moving = rightClickedTile()
 	if attackPressed() {
 		o.target, o.attacking = image.Pt(ebiten.CursorPosition()), true
 	}
@@ -151,6 +160,14 @@ func shouldRecruit(isPressed func(ebiten.Key) bool) bool {
 	return isPressed(ebiten.KeyR)
 }
 
+func shouldToggleAttached(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyT)
+}
+
+func shouldToggleBlocked(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyB)
+}
+
 // commandKeys are the keys that give the army each command.
 var commandKeys = map[ebiten.Key]Command{
 	ebiten.KeyDigit1: CommandFollowBehind,
@@ -175,10 +192,11 @@ func clicked(button ebiten.MouseButton) (image.Point, bool) {
 	return p, inpututil.IsMouseButtonJustPressed(button) && p.X >= 0 && p.Y >= 0
 }
 
-// blockedTileClick returns the tile that was just right-clicked, to block or open.
-func blockedTileClick() (image.Point, bool) {
+// rightClickedTile returns the tile of the map that was just right-clicked, if any was.
+func rightClickedTile() (image.Point, bool) {
 	p, ok := clicked(ebiten.MouseButtonRight)
-	return p.Div(tileSize), ok
+	tile := p.Div(tileSize)
+	return tile, ok && onMap(tile)
 }
 
 // leftClick returns where on the screen the player just clicked or tapped, if they did.

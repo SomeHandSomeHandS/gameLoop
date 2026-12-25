@@ -32,12 +32,19 @@ const (
 
 	buttonHeight = 13
 	buttonGap    = 2
+
+	// The button to attach or detach the active army is to the right of the army's second line.
+	attachWidth = 62
+	attachLeft  = screenWidth - 5 - attachWidth
+	attachTop   = armyTop + panelLine + 1
 )
 
 // button is a part of the panel to click. Each one does the same as its key.
 type button struct {
 	label string
-	area  image.Rectangle
+	// labelNow replaces label, if it isn't nil, with one that is no longer.
+	labelNow func(g *Game) string
+	area     image.Rectangle
 	// press adds to the orders for this tick, or does something else.
 	press func(g *Game, o *Orders)
 	// enabled reports whether pressing it does anything now.
@@ -72,7 +79,12 @@ func newButtons() []button {
 			label:   label,
 			press:   func(_ *Game, o *Orders) { o.command, o.commanding = c, true },
 			enabled: inStandby,
-			chosen:  func(g *Game) bool { return g.player.army.command == c },
+			chosen: func(g *Game) bool {
+				if g.player.active == nil {
+					return g.player.formation == c
+				}
+				return g.player.active.command == c
+			},
 		}
 	}
 	bottom := []button{
@@ -81,7 +93,19 @@ func newButtons() []button {
 		command("3 Stop", CommandStop),
 		command("4 March", CommandMarch),
 	}
-	return append(buttonRow(buttonsTop, top), buttonRow(buttonsTop+buttonHeight+buttonGap, bottom)...)
+	attach := button{
+		label: "T Attach",
+		labelNow: func(g *Game) string {
+			if army := g.player.active; army != nil && army.attached() {
+				return "T Detach"
+			}
+			return "T Attach"
+		},
+		area:    image.Rect(attachLeft, attachTop, attachLeft+attachWidth, attachTop+buttonHeight),
+		press:   func(_ *Game, o *Orders) { o.toggleAttached = true },
+		enabled: func(g *Game) bool { return g.player.active != nil },
+	}
+	return append(append(buttonRow(buttonsTop, top), attach), buttonRow(buttonsTop+buttonHeight+buttonGap, bottom)...)
 }
 
 // buttonRow places buttons next to each other, as wide as the panel together. The space that
@@ -101,7 +125,7 @@ func buttonRow(top int, row []button) []button {
 }
 
 // click handles a left click at p. In the panel it presses the button there. On the map it
-// selects the tile, and turns a starting position on or off.
+// selects the tile and the army there, and turns a starting position on or off.
 func (g *Game) click(p image.Point, o *Orders) {
 	for _, b := range buttons {
 		if p.In(b.area) && b.enabled(g) {
@@ -112,11 +136,42 @@ func (g *Game) click(p image.Point, o *Orders) {
 		return
 	}
 	tile := p.Div(tileSize)
+	g.selectArmy(tile)
 	g.selected = &tile
 	g.toggleStart(tile)
 }
 
-// drawPanel shows the phase, the army, the selected tile, the battle stats and the buttons.
+// selectArmy makes the adventurer's army on tile the active one. If there are several, clicking
+// the tile again goes on to the next. If there is none, the active army stays the same.
+func (g *Game) selectArmy(tile image.Point) {
+	var here []*Army
+	for _, army := range g.player.armies {
+		if slices.ContainsFunc(army.units, func(u *Unit) bool { return u.standsOn() == tile }) ||
+			army.attached() && g.player.tile() == tile {
+			here = append(here, army)
+		}
+	}
+	if len(here) == 0 {
+		return
+	}
+	i := slices.Index(here, g.player.active)
+	if i < 0 {
+		i = 0
+	} else if g.selected != nil && *g.selected == tile {
+		i = (i + 1) % len(here)
+	}
+	g.player.active = here[i]
+}
+
+// armyLines tells about the active army.
+func (g *Game) armyLines() []string {
+	if g.player.active == nil {
+		return []string{"Army: none"}
+	}
+	return g.player.active.lines()
+}
+
+// drawPanel shows the phase, the active army, the selected tile, the battle stats and the buttons.
 func (g *Game) drawPanel(screen *ebiten.Image) {
 	vector.FillRect(screen, boardWidth, 0, panelWidth, screenHeight, color.RGBA{R: 24, G: 26, B: 38, A: 255}, false)
 
@@ -126,7 +181,7 @@ func (g *Game) drawPanel(screen *ebiten.Image) {
 	vector.FillRect(screen, panelLeft, barTop, barWidth, 3, color.RGBA{R: 60, G: 64, B: 84, A: 255}, false)
 	vector.FillRect(screen, panelLeft, barTop, barWidth*left, 3, startColor, false)
 
-	printLines(screen, armyTop, g.player.army.lines())
+	printLines(screen, armyTop, g.armyLines())
 	printLines(screen, tileTop, g.selectedLines())
 	if b := g.liveBattle(); b != nil {
 		printLines(screen, battleTop, b.lines())
@@ -145,10 +200,10 @@ func (g *Game) drawPanel(screen *ebiten.Image) {
 var helpLines = []string{
 	"WASD         Walk",
 	"Space        Attack toward the mouse",
-	"Left click   Show tile, or switch a",
-	"             starting position on/off",
-	"Right click  Block or open a path",
-	"Esc          Quit",
+	"Left click   Select army or tile, or",
+	"             turn a start on/off",
+	"Right click  Move the selected army",
+	"B / Esc      Block a path / quit",
 }
 
 // printLines prints lines in the panel, one below the other.
@@ -169,8 +224,12 @@ func (b *button) draw(screen *ebiten.Image, g *Game) {
 	if b.chosen != nil && b.chosen(g) {
 		vector.StrokeRect(screen, x+0.5, y+0.5, width-1, height-1, 1, startColor, false)
 	}
-	textX := b.area.Min.X + (b.area.Dx()-len(b.label)*charWidth)/2
-	ebitenutil.DebugPrintAt(screen, b.label, textX, b.area.Min.Y-2)
+	label := b.label
+	if b.labelNow != nil {
+		label = b.labelNow(g)
+	}
+	textX := b.area.Min.X + (b.area.Dx()-len(label)*charWidth)/2
+	ebitenutil.DebugPrintAt(screen, label, textX, b.area.Min.Y-2)
 }
 
 // phaseLines tells the turn, the phase and how long it is until the next one.
@@ -214,7 +273,16 @@ func (g *Game) selectedLines() []string {
 			title = fmt.Sprintf("Tile %d, %d: starting position, active", p.X, p.Y)
 		}
 	}
-	lines := append([]string{title}, armyLines(g.player.Name+"'s army", g.player.ranks(), p)...)
+	name := g.player.Name
+	if army := g.player.attached(); army != nil {
+		name += " and " + army.name()
+	}
+	lines := append([]string{title}, armyLines(name, g.player.ranks(), p)...)
+	for _, army := range g.player.armies {
+		if !army.attached() {
+			lines = append(lines, armyLines(army.name(), rank(army.units), p)...)
+		}
+	}
 	for _, army := range armiesOf(withoutLeader(g.units)) {
 		lines = append(lines, armyLines("Unrecruited", army, p)...)
 	}
@@ -227,6 +295,15 @@ func (g *Game) selectedLines() []string {
 	}
 	if len(lines) == 1 {
 		lines = append(lines, "Nobody is here")
+	}
+	const most = (battleTop - tileTop) / panelLine
+	if len(lines) > most {
+		// Leave out the second line of each army, to have room for more of them.
+		short := lines[:1]
+		for i := 1; i < len(lines) && len(short) < most; i += 2 {
+			short = append(short, lines[i])
+		}
+		return short
 	}
 	return lines
 }

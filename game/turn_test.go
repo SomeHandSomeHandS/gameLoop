@@ -35,14 +35,15 @@ func TestTurn_RecruitsAndCommandsOnlyInStandby(t *testing.T) {
 	g := newTestGame(t)
 	u := g.units[0]
 	for p := PhaseStart; p <= PhaseEnd; p++ {
-		u.leader, g.player.army = nil, Army{}
+		u.army = nil
+		g.player.leaveArmies()
 		playUntil(t, g, p)
 		g.player.x, g.player.y = u.x, u.y
 		g.playTick(Orders{recruit: true, command: CommandStop, commanding: true})
-		if got, want := u.leader != nil, p == PhaseStandby; got != want {
+		if got, want := u.army != nil, p == PhaseStandby; got != want {
 			t.Errorf("%v: recruited is %v, want %v", p, got, want)
 		}
-		if got, want := g.player.army.command == CommandStop, p == PhaseStandby; got != want {
+		if got, want := u.army != nil && u.army.command == CommandStop, p == PhaseStandby; got != want {
 			t.Errorf("%v: commanded is %v, want %v", p, got, want)
 		}
 	}
@@ -93,11 +94,7 @@ func TestTurn_TilesDependOnSpeed(t *testing.T) {
 	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
 	g.route.SetEnds([]image.Point{{X: 14, Y: 12}})
 	g.player.x, g.player.y = unitPosition(image.Pt(2, 9))
-	for _, u := range []*Unit{slow, fast} {
-		u.leader = g.player
-		g.player.army.units = append(g.player.army.units, u)
-	}
-	g.player.Command(CommandMarch)
+	giveArmy(g.player, CommandMarch, slow, fast)
 
 	for turn := 1; turn <= 2; turn++ {
 		playUntil(t, g, PhaseMain)
@@ -165,10 +162,8 @@ func followGame(t *testing.T, command Command, at image.Point, tiles ...image.Po
 	g.units = armyOn(1, tiles...)
 	g.crowd = NewCrowd(g.levels.current.board, g.player, g.units)
 	g.player.x, g.player.y = unitPosition(at)
-	for _, u := range g.units {
-		u.leader = g.player
-	}
-	g.player.army = Army{units: g.units, command: command}
+	// The army keeps its own list, as the game does.
+	giveArmy(g.player, command, slices.Clone(g.units)...)
 	return g
 }
 

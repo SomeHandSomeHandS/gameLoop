@@ -120,13 +120,13 @@ func TestTurn_FallenUnitsLeaveTheMap(t *testing.T) {
 	u := g.units[0]
 	u.x, u.y = unitPosition(g.enemies[0].on.Add(image.Pt(1, 0)))
 	u.from = g.enemies[0].on.Add(image.Pt(1, 0))
-	u.to, u.Health, u.leader = u.from, 1, g.player
-	g.player.army = Army{units: []*Unit{u}, command: CommandStop}
+	u.to, u.Health = u.from, 1
+	giveArmy(g.player, CommandStop, u)
 	units, members := len(g.units), len(g.crowd.members)
 
 	playUntil(t, g, PhaseSecond)
-	if len(g.units) != units-1 || len(g.crowd.members) != members-1 || len(g.player.army.units) != 0 {
-		t.Fatalf("got %d units, %d members and %d in the army", len(g.units), len(g.crowd.members), len(g.player.army.units))
+	if len(g.units) != units-1 || len(g.crowd.members) != members-1 || len(g.player.armies) != 0 {
+		t.Fatalf("got %d units, %d members and %d armies", len(g.units), len(g.crowd.members), len(g.player.armies))
 	}
 	if g.mode == ModeDefeat {
 		t.Error("lost the level with the adventurer still standing")

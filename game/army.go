@@ -20,6 +20,8 @@ const (
 	CommandFollowInFront
 	CommandStop
 	CommandMarch
+	// CommandMove is only given with a tile to go to; see Adventurer.Move.
+	CommandMove
 )
 
 func (c Command) String() string {
@@ -32,27 +34,62 @@ func (c Command) String() string {
 		return "stop"
 	case CommandMarch:
 		return "march to the end"
+	case CommandMove:
+		return "move"
 	}
 	return fmt.Sprintf("Command(%d)", int(c))
 }
 
-// Army is the units that one adventurer has recruited.
+// follows reports whether an army with this command goes where its adventurer goes.
+func (c Command) follows() bool {
+	return c == CommandFollowBehind || c == CommandFollowInFront
+}
+
+// Army is units that an adventurer has recruited. It is attached to the adventurer while it
+// has a command to follow it, also when it is still catching up, and detached otherwise.
 type Army struct {
+	leader *Adventurer
+	// number tells the adventurer's armies apart, counted from 1.
+	number int
 	// units are in the order they were recruited, which is also their order in
 	// line, starting next to the adventurer.
 	units   []*Unit
 	command Command
+	// goal is where CommandMove sends the army.
+	goal image.Point
+}
+
+// attached reports whether the army follows its adventurer or is catching up with it.
+func (a *Army) attached() bool {
+	return a.command.follows()
+}
+
+// caughtUp reports whether every unit is about as close to the adventurer as in line.
+func (a *Army) caughtUp() bool {
+	center := a.leader.tile()
+	return !slices.ContainsFunc(a.units, func(u *Unit) bool {
+		return tilesApart(u.to, center) > len(a.units)+1
+	})
+}
+
+func (a *Army) name() string {
+	return fmt.Sprintf("Army %d", a.number)
 }
 
 // lines tells about the army in the panel.
 func (a *Army) lines() []string {
-	if len(a.units) == 0 {
-		return []string{"Army: none"}
+	var status string
+	switch {
+	case !a.attached() && a.command == CommandMove:
+		status = fmt.Sprintf("Detached, move to %d, %d", a.goal.X, a.goal.Y)
+	case !a.attached():
+		status = fmt.Sprintf("Detached, %v", a.command)
+	case a.caughtUp():
+		status = "Attached, following"
+	default:
+		status = "Attached, catching up"
 	}
-	return []string{
-		fmt.Sprintf("Army: %d, %v", len(a.units), a.command),
-		fmt.Sprintf("Weight: %.2f", a.weight()),
-	}
+	return []string{fmt.Sprintf("%s: %d, weight %.2f", a.name(), len(a.units), a.weight()), status}
 }
 
 // weight returns what all the units weigh together, without the adventurer.
@@ -79,7 +116,8 @@ func (a *Army) speed() float64 {
 
 // update moves every unit one tick, following the command. route is the way to
 // the level's end points, and ground is where units can follow.
-func (a *Army) update(leader *Adventurer, route, ground *Route) {
+func (a *Army) update(route, ground *Route) {
+	leader := a.leader
 	switch a.command {
 	case CommandFollowBehind:
 		a.follow(leader, route, ground, -1)
@@ -87,8 +125,11 @@ func (a *Army) update(leader *Adventurer, route, ground *Route) {
 		a.follow(leader, route, ground, 1)
 	case CommandStop:
 		for _, u := range a.units {
-			u.Halt()
+			// This finishes the step it is in, as it can be told to stop between two tiles.
+			u.walk(ground.To(u.to), a.speed())
 		}
+	case CommandMove:
+		a.moveToGoal(route, ground)
 	case CommandMarch:
 		// The first ones at the end of the route bring the others into the fight.
 		var arrived []occupant
@@ -97,7 +138,7 @@ func (a *Army) update(leader *Adventurer, route, ground *Route) {
 				arrived = append(arrived, u)
 			}
 		}
-		posts := a.battlePosts(leader.crowd, leader.crowd.foesNextTo(arrived), route, ground)
+		posts := a.battlePosts(leader.crowd, leader.crowd.foesNextTo(arrived), route, ground, (*Unit).waitingTile)
 		speed := a.speed()
 		for _, u := range a.units {
 			if post, ok := posts[u]; ok {
@@ -127,7 +168,7 @@ func (a *Army) follow(leader *Adventurer, route, ground *Route, side int) {
 	if !leader.moving {
 		foes = leader.crowd.foesNextTo([]occupant{leader})
 	}
-	posts := a.battlePosts(leader.crowd, foes, route, ground)
+	posts := a.battlePosts(leader.crowd, foes, route, ground, (*Unit).waitingTile)
 	for i, u := range a.units {
 		if post, ok := posts[u]; ok {
 			u.walk(ground.To(post), armySpeed)
@@ -173,9 +214,9 @@ func (c *Crowd) foesNextTo(friends []occupant) []*Enemy {
 // battlePosts returns the tiles next to foes where units go to take part in the fight. In
 // the order of their positions, each gets the tile with the fewest others of the army, and
 // of those the closest. A unit without the tiles or time left to get to one goes as close
-// as it can on route, the sprite path, to try again in the next main phase. If there is no
-// room for a unit at all, it is left out.
-func (a *Army) battlePosts(crowd *Crowd, foes []*Enemy, route, ground *Route) map[*Unit]image.Point {
+// as it can on route, the sprite path, to try again in the next main phase; stop picks the
+// tile for that. If there is no room for a unit at all, it is left out.
+func (a *Army) battlePosts(crowd *Crowd, foes []*Enemy, route, ground *Route, stop func(u *Unit, goal image.Point, path, ground *Route) image.Point) map[*Unit]image.Point {
 	if len(foes) == 0 {
 		return nil
 	}
@@ -211,7 +252,7 @@ func (a *Army) battlePosts(crowd *Crowd, foes []*Enemy, route, ground *Route) ma
 			continue
 		}
 		if best < 0 {
-			posts[u] = u.waitingTile(tileAt(closest), route, ground)
+			posts[u] = stop(u, tileAt(closest), route, ground)
 			continue
 		}
 		posts[u] = tileAt(best)

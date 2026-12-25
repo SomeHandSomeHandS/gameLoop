@@ -188,9 +188,9 @@ func playAtRandom(t *testing.T, seed uint64) {
 
 	tick := func(dir Dir, walking bool) {
 		a.Walk(dir, walking)
-		a.LeadArmy(route, ground)
+		a.LeadArmies(route, ground)
 		for _, u := range units {
-			if u.leader == nil {
+			if u.army == nil {
 				u.Update(route)
 			}
 		}

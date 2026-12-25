@@ -125,8 +125,8 @@ func TestTurn_FightsInEveryCombatPhase(t *testing.T) {
 	u.from = e.on.Add(image.Pt(1, 0))
 	u.to = u.from
 	u.x, u.y = unitPosition(u.to)
-	u.leader, u.Health = g.player, 1000
-	g.player.army = Army{units: []*Unit{u}, command: CommandStop}
+	u.Health = 1000
+	giveArmy(g.player, CommandStop, u)
 	hit := u.AttackSpeed.attacks() * (u.Strength - e.Armor)
 	e.Health = 3 * hit
 	members := len(g.crowd.members)
