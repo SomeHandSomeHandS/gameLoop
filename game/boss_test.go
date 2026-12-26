@@ -10,15 +10,7 @@ import (
 // newBossGame returns a game on the house map, at its first tick.
 func newBossGame(t *testing.T) *Game {
 	t.Helper()
-	g := newTestGame(t)
-	for g.levels.current.Boss == nil {
-		if len(g.levels.next) == 0 {
-			t.Fatal("no map has a boss")
-		}
-		g.levels.setLevel()
-	}
-	g.startLevel()
-	return g
+	return newGameOn(t, "house layer")
 }
 
 func TestBoss_StandsInFrontOfTheDoor(t *testing.T) {

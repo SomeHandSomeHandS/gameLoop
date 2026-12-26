@@ -20,7 +20,7 @@ const (
 )
 
 // levelFiles lists the maps in the order they are played.
-var levelFiles = []string{"cool.json", "sweet.json", "house.json"}
+var levelFiles = []string{"simple.json", "cool.json", "sweet.json", "house.json"}
 
 // Level is one map. Each layer lists its tile indexes row by row, and layers
 // are drawn in order, so later ones appear on top.

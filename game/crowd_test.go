@@ -167,7 +167,7 @@ func playAtRandom(t *testing.T, seed uint64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range seed % 3 {
+	for range seed % uint64(len(levelFiles)) {
 		levels.setLevel()
 	}
 	level := levels.current

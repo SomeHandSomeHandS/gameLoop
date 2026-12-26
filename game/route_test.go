@@ -163,8 +163,8 @@ func TestRoute_ShippedMaps(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(level.Starts) < 2 || len(level.Ends) < 1 {
-			t.Fatalf("%s: expected several start points and an end point", file)
+		if len(level.Starts) < 1 || len(level.Ends) < 1 {
+			t.Fatalf("%s: expected a start point and an end point", file)
 		}
 		r := NewRoute(level)
 		used := map[image.Point]bool{}

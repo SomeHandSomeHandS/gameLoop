@@ -23,8 +23,8 @@ func TestBoard_ShippedMapProperties(t *testing.T) {
 		{image.Pt(5, 1), Tile{TileProperties{Name: "house", Capacity: 3}, []int{243, 26}}},
 		{image.Pt(5, 6), Tile{TileProperties{Name: "flowers", Capacity: 3}, []int{243, 303}}},
 	}
-	// The first two maps have the house in about the same place.
-	for _, level := range []*Level{levels.current, levels.next[0]} {
+	// The cool and sweet maps have the house in about the same place.
+	for _, level := range levels.next[:2] {
 		for _, tt := range tests {
 			got, ok := level.board.Tile(tt.at)
 			if !ok || got.TileProperties != tt.want.TileProperties || !slices.Equal(got.Sprites, tt.want.Sprites) {

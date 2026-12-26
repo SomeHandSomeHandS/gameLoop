@@ -48,7 +48,7 @@ func TestInitLevels_ShippedMaps(t *testing.T) {
 		t.Fatalf("InitLevels returned error: %v", err)
 	}
 
-	// A tile where the first two maps differ, so swapped files are caught.
+	// A tile where the cool and sweet maps differ, so swapped files are caught.
 	const x, y = 2, 7
 	pos := y*(boardWidth/tileSize) + x
 
@@ -65,6 +65,8 @@ func TestInitLevels_ShippedMaps(t *testing.T) {
 		}
 	}
 
+	check("simple layer", 243)
+	levels.setLevel()
 	check("cool layer", 244)
 	levels.setLevel()
 	check("sweet layer", 243)
@@ -98,6 +100,47 @@ func TestHouseLevel_EveryStartLeadsToTheDoor(t *testing.T) {
 	for _, w := range NewUnits(testEntity, level.Starts) {
 		updateTimes(t, w, route, tilesPerLayer*ticksPerTile)
 		checkStandingOn(t, w, door)
+	}
+}
+
+func TestSimpleLevel_OnePathToTheGuardedDoor(t *testing.T) {
+	g := newGameOn(t, "simple layer")
+	level := g.levels.current
+
+	door := image.Pt(7, 5)
+	if want := []image.Point{{X: 7, Y: mapHeight - 1}}; !slices.Equal(level.Starts, want) {
+		t.Errorf("got starts %v, want %v", level.Starts, want)
+	}
+	if want := []image.Point{door}; !slices.Equal(level.Ends, want) {
+		t.Errorf("got ends %v, want %v", level.Ends, want)
+	}
+	if above, _ := level.board.Tile(door.Add(dirSteps[DirUp])); above.Name != "house" {
+		t.Errorf("tile above the end point is %q, want house", above.Name)
+	}
+
+	// Below the doorstep, the path is one tile wide.
+	for y := door.Y + 1; y < mapHeight; y++ {
+		for x := range mapWidth {
+			if got, want := level.board.SpritePath(image.Pt(x, y)), x == door.X; got != want {
+				t.Errorf("sprite path at (%d,%d) is %v, want %v", x, y, got, want)
+			}
+		}
+	}
+
+	if !g.boss.holds(door) {
+		t.Errorf("boss doesn't hold the end point %v", door)
+	}
+	armies := enemyArmies(g.enemies)
+	if len(armies) != 2 || len(armies[1]) != 3 {
+		t.Fatalf("got %d enemy armies, want the boss and an army of 3", len(armies))
+	}
+	for _, r := range armies[1] {
+		if r.entity().Size != SizeMedium || !g.boss.touches(r.standsOn()) || r.standsOn().Y <= g.boss.on.Y {
+			t.Errorf("guard %d isn't medium and in front of the boss", r.position)
+		}
+	}
+	if len(g.units) != 1 {
+		t.Errorf("got %d units, want 1", len(g.units))
 	}
 }
 
