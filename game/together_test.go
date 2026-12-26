@@ -30,7 +30,8 @@ func checkOnPath(t *testing.T, g *Game) {
 }
 
 func TestTogether_KeepsFormation(t *testing.T) {
-	g := columnGame(t, image.Pt(7, 7), image.Pt(7, 12), image.Pt(7, 13), image.Pt(7, 14))
+	start := image.Pt(7, 13)
+	g := columnGame(t, image.Pt(7, 8), start, start, start)
 	// The slow one is in the middle, and everyone keeps to its speed.
 	for i, speed := range []float64{2, 1, 1.5} {
 		g.units[i].Speed = speed
@@ -42,8 +43,8 @@ func TestTogether_KeepsFormation(t *testing.T) {
 			g.playTick(Orders{})
 			checkOnPath(t, g)
 			for i, u := range g.units {
-				if u.x != g.units[0].x || u.y != g.units[0].y+float64(i*tileSize) {
-					t.Fatalf("unit %d left the line: it is at %v, and the first one at %v", i, u.y, g.units[0].y)
+				if u.x != g.units[0].x || u.y != g.units[0].y {
+					t.Fatalf("unit %d left the others: it is at %v, and the first one at %v", i, u.y, g.units[0].y)
 				}
 			}
 		}
@@ -51,8 +52,8 @@ func TestTogether_KeepsFormation(t *testing.T) {
 			t.Errorf("the army moved %d tiles, want %v", moved, tilesPerTurn(1))
 		}
 	}
-	for i, u := range g.units {
-		checkStandingOn(t, u, image.Pt(7, 8+i))
+	for _, u := range g.units {
+		checkStandingOn(t, u, image.Pt(7, 9))
 	}
 }
 
@@ -65,12 +66,12 @@ func TestTogether_FirstOnesWaitForTheLast(t *testing.T) {
 			g.playTick(Orders{})
 		}
 	}
-	if last.from != image.Pt(7, 10) {
-		t.Fatalf("the first unit set off when the last one was on %v, want right behind it", last.from)
+	if last.from != first.from {
+		t.Fatalf("the first unit set off when the last one was on %v, want them on the same tile", last.from)
 	}
 	playTurns(t, g, 3)
 	checkStandingOn(t, first, image.Pt(7, 6))
-	checkStandingOn(t, last, image.Pt(7, 7))
+	checkStandingOn(t, last, image.Pt(7, 6))
 }
 
 func TestTogether_FullTilesDontSplitTheArmy(t *testing.T) {
@@ -117,11 +118,10 @@ func TestTogether_NeverLeavesThePath(t *testing.T) {
 }
 
 func TestTogether_PassesTheLeaderInFormation(t *testing.T) {
-	g := columnGame(t, image.Pt(7, 9), image.Pt(7, 10), image.Pt(7, 11))
+	g := columnGame(t, image.Pt(7, 9), image.Pt(7, 10), image.Pt(7, 10))
 	g.player.heading = DirDown
 	playTurns(t, g, 4)
-	// The first one went the furthest, so nobody had to wait.
-	checkStandingOn(t, g.units[0], image.Pt(7, 7))
+	checkStandingOn(t, g.units[0], image.Pt(7, 8))
 	checkStandingOn(t, g.units[1], image.Pt(7, 8))
 }
 

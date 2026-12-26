@@ -27,11 +27,10 @@ func (a *Army) pursuit(route *Route) (pursuit, *Unit) {
 	}
 	path := a.passable(route)
 	foes := a.leader.crowd.foesNextTo([]occupant{a.leader})
-	start, dir, ok := a.lineStart(path)
+	beside, start, ok := a.besideLeader(a.units, path)
 	// The adventurer can also walk next to the path, with the army on it.
 	cutOff := !ok || tilesApart(start, a.leader.tile()) > 1
-	way := path.To(start)
-	places := a.lineUp(a.units, start, dir, path)
+	way, toPlace := path.To(start), path.To(beside)
 
 	var last *Unit
 	lastSteps, behind := 0, false
@@ -41,16 +40,13 @@ func (a *Army) pursuit(route *Route) (pursuit, *Unit) {
 			last, lastSteps = u, steps
 		}
 		if slices.ContainsFunc(foes, func(e *Enemy) bool { return e.touches(u.to) }) {
-			// It has left the line to fight at the adventurer's side.
+			// It has left the others to fight at the adventurer's side.
 			continue
 		}
-		// A unit is still in line while the adventurer is a tile ahead or turns around.
-		inLine := steps != unreachable && steps <= len(a.units)+1
-		if place, ok := places[u]; ok && !inLine {
-			toPlace := path.To(place).stepsOut(u.to)
-			inLine = toPlace != unreachable && toPlace <= 1
-		}
-		behind = behind || cutOff || !inLine
+		// A unit is still with the adventurer while that is a tile ahead or turns around.
+		left := toPlace.stepsOut(u.to)
+		inPlace := steps != unreachable && steps <= 2 || left != unreachable && left <= 1
+		behind = behind || cutOff || !inPlace
 	}
 	switch {
 	case !behind:

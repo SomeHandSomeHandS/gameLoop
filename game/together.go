@@ -248,9 +248,8 @@ func (a *Army) roomFor(units []*Unit) [tilesPerLayer]float64 {
 // plan is where the units of an army go. They keep it as long as they can, so that they don't
 // trade places back and forth.
 type plan struct {
-	// goal is the tile to gather on, or where a line starts, and dir is where the line heads.
+	// goal is the tile to gather on.
 	goal   image.Point
-	dir    Dir
 	units  []*Unit
 	places map[*Unit]image.Point
 	// left is how many steps all units together were from goal when they last blocked each
@@ -259,13 +258,13 @@ type plan struct {
 }
 
 // planFor returns the plan for units to get to goal. It is the current one if that still works,
-// and otherwise has the places that arrange returns.
-func (a *Army) planFor(units []*Unit, goal image.Point, dir Dir, path *Route, arrange func() map[*Unit]image.Point) *plan {
+// and otherwise has new places.
+func (a *Army) planFor(units []*Unit, goal image.Point, path *Route) *plan {
 	p := a.plan
-	if p == nil || p.goal != goal || p.dir != dir || !slices.Equal(p.units, units) {
-		a.plan = &plan{goal: goal, dir: dir, units: units, places: arrange(), left: -1}
+	if p == nil || p.goal != goal || !slices.Equal(p.units, units) {
+		a.plan = &plan{goal: goal, units: units, places: a.gather(units, goal, path), left: -1}
 	} else if !a.canKeep(p, path) {
-		p.places = arrange()
+		p.places = a.gather(units, goal, path)
 	}
 	return a.plan
 }
@@ -357,64 +356,40 @@ func (a *Army) fill(units []*Unit, goal image.Point, path *Route, room *[tilesPe
 	}
 }
 
-// lineStart returns the tile on which the army lines up from: the leader's, or the closest one to
-// that if the leader is off the path, or somewhere that the army can't get to. The line heads for
-// dir. It returns false if there is none.
-func (a *Army) lineStart(path *Route) (start image.Point, dir Dir, ok bool) {
-	dir = a.leader.heading
+// besideLeader returns the tile that the army follows on: the first one along the path, behind or in
+// front of the leader, with room for all of units together. near is the leader's own tile, or the
+// closest one to that if the leader is off the path, or somewhere that the army can't get to. If no
+// tile has room for them all, they gather around near. It returns false if the army can't go anywhere.
+func (a *Army) besideLeader(units []*Unit, path *Route) (beside, near image.Point, ok bool) {
+	reach := a.reach(path)
+	near, ok = closestTo(a.leader.tile(), reach)
+	if !ok {
+		return near, near, false
+	}
+	dir := a.leader.heading
 	if a.command == CommandFollowBehind {
 		dir = dir.opposite()
 	}
-	start, ok = closestTo(a.leader.tile(), a.reach(path))
-	return start, dir, ok
+	room, space := a.roomFor(units), spaceOf(units)
+	passed := map[image.Point]bool{}
+	for p := near; ; p = p.Add(dirSteps[dir]) {
+		passed[p] = true
+		if p != a.leader.tile() && room[tileIndex(p)] >= space {
+			return p, near, true
+		}
+		if dir, ok = lineOn(p, dir, p == near, reach, passed); !ok {
+			return near, near, true
+		}
+	}
 }
 
-// lineUp returns places for units in a line along the path, one on each tile, that heads for dir from
-// start. The leader's own tile is left out. Units that the line has no tile for stand close to start.
-func (a *Army) lineUp(units []*Unit, start image.Point, dir Dir, path *Route) map[*Unit]image.Point {
-	places := map[*Unit]image.Point{}
-	if len(units) == 0 {
-		return places
+// spaceOf returns how much space units take up together.
+func spaceOf(units []*Unit) float64 {
+	space := 0.0
+	for _, u := range units {
+		space += u.Size.space()
 	}
-	reach := a.reach(path)
-	room := a.roomFor(units)
-	_, largest := a.spaces()
-
-	var line []image.Point
-	passed := map[image.Point]bool{}
-	for p := start; ; p = p.Add(dirSteps[dir]) {
-		passed[p] = true
-		if p != a.leader.tile() && room[tileIndex(p)] >= largest {
-			line = append(line, p)
-			room[tileIndex(p)] -= largest
-		}
-		if len(line) == len(units) {
-			break
-		}
-		next, ok := lineOn(p, dir, p == start, reach, passed)
-		if !ok {
-			break
-		}
-		dir = next
-	}
-
-	sorted := byDistance(units, start, path)
-	inLine, rest := sorted[:len(line)], sorted[len(line):]
-	if longestWay(inLine, line, path) > longestWay(inLine, backwards(line), path) {
-		// The army is on the other side of the leader. The first ones go the furthest, so that
-		// it passes the leader in formation.
-		line = backwards(line)
-	}
-	for i, u := range inLine {
-		places[u] = line[i]
-	}
-	if len(rest) > 0 {
-		if start == a.leader.tile() {
-			room[tileIndex(start)] = 0
-		}
-		a.fill(rest, start, path, &room, places)
-	}
-	return places
+	return space
 }
 
 // lineOn returns the direction in which a line heading for dir goes on from p, over tiles that
@@ -439,20 +414,4 @@ func lineOn(p image.Point, dir Dir, turnAround bool, reach *Route, passed map[im
 		}
 	}
 	return dir, false
-}
-
-func backwards(line []image.Point) []image.Point {
-	line = slices.Clone(line)
-	slices.Reverse(line)
-	return line
-}
-
-// longestWay returns the most steps that any of units has to its place, which are in the same
-// order.
-func longestWay(units []*Unit, places []image.Point, path *Route) int {
-	longest := 0
-	for i, u := range units {
-		longest = max(longest, path.To(places[i]).stepsOut(u.to))
-	}
-	return longest
 }

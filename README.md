@@ -66,7 +66,7 @@ The map's start points are also the starting positions for new units, and have a
 turns one on, which makes it green, and another click turns it off. Only one can be on at a time, so
 turning one on turns off the other. On a new map all are off.
 
-While one is on, Shift recruits a new unit there, straight into the attached army, or into a new one if none is attached. This
+While one is on, Shift recruits a new unit there, straight into the attached army, or into a new one if none is attached. If the attached army is [full](#adventurers-and-armies), the unit waits there in another army. This
 works only in the main and second main phases, and as long as there is room on the
 [tile](#full-tiles) and under the [friendly cap](#friendly-cap). A new unit can't move until the next
 standby phase is over, and has a pale line under it until then. It does fight if an enemy is next to it. The rules are in `game/recruit.go`.
@@ -340,6 +340,11 @@ player controls an adventurer, while units walk by themselves.
 
 An adventurer can have several armies, but only one can be attached to it. It can recruit only
 units that nobody has recruited yet. They join the attached army, or start a new one if there is none.
+
+An army has to fit on a single tile, so its units can take up at most 3 [space](#full-tiles) together, such as three medium
+ones. The panel says when it is full. Units that don't fit in the attached army go into another one, which stops where it is
+until it gets an order: they join a stopped army on their own tile if that has room, or start one. The limit is `armySpace` in `game/army.go`.
+
 A blue line marks recruited units. Every map starts with new units and no army. An army that has
 lost all its units is gone.
 
@@ -366,12 +371,12 @@ those in front wait for any who are further back. So the army closes up first, a
 the same time. Only units that can reach a tile next to an enemy in this main phase go there on their own, and new units
 stay behind until they can move.
 
-- Following, the army lines up along the path, one unit on each tile, behind or in front of the adventurer. The line
-  goes around corners, and skips tiles without room.
-- Marching or sent to a tile, it gathers on one tile, or on as few as it fits on. The whole army marches to the same end
+- Following, the whole army stands on one tile, behind or in front of the adventurer. That is the next tile along the path,
+  also around corners, or a later one if others have left too little room.
+- Marching or sent to a tile, it gathers on one tile too, or on as few as it can if others are there. The whole army marches to the same end
   point.
 
-Units never leave the sprite path, whatever the command. If the adventurer does, the army lines up from the path tile
+Units never leave the sprite path, whatever the command. If the adventurer does, the army gathers on the path tile
 closest to it. The rules are in `game/together.go`.
 
 ### Catching up
@@ -383,7 +388,7 @@ A sign over the last unit of the attached army, or to its left if someone stands
   adventurer. That is the case when the adventurer is out on the grass, or when a blocked tile, an enemy, or units that
   stay where they are, are in the way. The army waits as close as it can get, and follows again once there is a way.
 
-Neither shows while every unit is in line, or fights next to the adventurer. This is in `game/pursuit.go`.
+Neither shows while every unit is in its place, or fights next to the adventurer. This is in `game/pursuit.go`.
 
 `entities.json` lists the kinds of entity, under `adventurers`, `armyUnits` and
 `enemies`. You play the adventurer named `Hero`, every start point gets the unit named

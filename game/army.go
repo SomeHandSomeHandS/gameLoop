@@ -10,6 +10,10 @@ import (
 // recruited, in screen pixels.
 const recruitRange = 4 * tileSize
 
+// armySpace is how much space the units of an army can take up together, so that all of them fit on
+// one tile.
+const armySpace = defaultCapacity
+
 // Command is what an adventurer has told its army to do.
 type Command int
 
@@ -87,7 +91,11 @@ func (a *Army) lines(route *Route) []string {
 	default:
 		status = "Attached, following"
 	}
-	return []string{fmt.Sprintf("%s: %d, weight %.2f", a.name(), len(a.units), a.weight()), status}
+	size := fmt.Sprint(len(a.units))
+	if spaceOf(a.units) >= armySpace {
+		size += " (full)"
+	}
+	return []string{fmt.Sprintf("%s: %s, weight %.2f", a.name(), size, a.weight()), status}
 }
 
 // weight returns what all the units weigh together, without the adventurer.
@@ -97,6 +105,11 @@ func (a *Army) weight() float64 {
 		total += u.Weight
 	}
 	return total
+}
+
+// hasRoomFor reports whether the army still fits on one tile with u.
+func (a *Army) hasRoomFor(u *Unit) bool {
+	return spaceOf(a.units)+u.Size.space() <= armySpace
 }
 
 // speed returns the speed of the slowest unit, which the whole army moves at to
@@ -117,12 +130,7 @@ func (a *Army) speed() float64 {
 func (a *Army) update(route *Route) {
 	path := a.passable(route)
 	var foes []*Enemy
-	// arrange returns places for units around goal, in a line that heads for dir if they follow.
-	arrange := func(units []*Unit, goal image.Point, _ Dir) map[*Unit]image.Point {
-		return a.gather(units, goal, path)
-	}
 	var goal image.Point
-	var dir Dir
 	going := false
 	speed := a.speed()
 	switch a.command {
@@ -131,10 +139,6 @@ func (a *Army) update(route *Route) {
 		if !a.leader.moving {
 			foes = a.leader.crowd.foesNextTo([]occupant{a.leader})
 		}
-		arrange = func(units []*Unit, goal image.Point, dir Dir) map[*Unit]image.Point {
-			return a.lineUp(units, goal, dir, path)
-		}
-		goal, dir, going = a.lineStart(path)
 	case CommandMarch:
 		// The first ones at the end of the route bring the others into the fight.
 		var arrived []occupant
@@ -163,14 +167,17 @@ func (a *Army) update(route *Route) {
 			units = append(units, u)
 		}
 	}
+	if a.attached() {
+		goal, _, going = a.besideLeader(units, path)
+	}
 	if !going {
 		// They only finish the step they are in.
 		a.settled = a.moveTogether(units, nil, path, speed) && !fighting
 		return
 	}
-	plan := a.planFor(units, goal, dir, path, func() map[*Unit]image.Point { return arrange(units, goal, dir) })
+	plan := a.planFor(units, goal, path)
 	stuck := a.moveTogether(units, plan.places, path, speed)
-	if stuck && plan.improve(arrange(units, goal, dir), path) {
+	if stuck && plan.improve(a.gather(units, goal, path), path) {
 		stuck = false
 	}
 	a.settled = stuck && !fighting

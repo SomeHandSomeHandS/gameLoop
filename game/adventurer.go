@@ -38,18 +38,42 @@ func (a *Adventurer) Recruit(units []*Unit) {
 }
 
 // enlist puts a unit that isn't in an army last in the attached one. If there is none, the
-// unit starts a new army, which is attached.
+// unit starts a new army, which is attached. If the attached one has no room for it, the unit joins
+// a stopped army on its tile, or starts one.
 func (a *Adventurer) enlist(u *Unit) {
 	army := a.attached()
-	if army == nil {
-		army = &Army{leader: a, number: a.freeNumber(), command: a.formation}
-		a.armies = append(a.armies, army)
-		if a.active == nil {
-			a.active = army
+	if army != nil && !army.hasRoomFor(u) {
+		army = a.stoppedArmyWith(u)
+		if army == nil {
+			army = a.newArmy(CommandStop)
 		}
+	} else if army == nil {
+		army = a.newArmy(a.formation)
 	}
 	u.army = army
 	army.units = append(army.units, u)
+}
+
+// newArmy adds an army without units.
+func (a *Adventurer) newArmy(c Command) *Army {
+	army := &Army{leader: a, number: a.freeNumber(), command: c}
+	a.armies = append(a.armies, army)
+	if a.active == nil {
+		a.active = army
+	}
+	return army
+}
+
+// stoppedArmyWith returns a stopped army that all stands on the unit's tile and has room for it,
+// or nil.
+func (a *Adventurer) stoppedArmyWith(u *Unit) *Army {
+	for _, army := range a.armies {
+		elsewhere := func(v *Unit) bool { return v.to != u.to }
+		if army.command == CommandStop && army.hasRoomFor(u) && !slices.ContainsFunc(army.units, elsewhere) {
+			return army
+		}
+	}
+	return nil
 }
 
 // freeNumber returns the lowest number that no army has.
