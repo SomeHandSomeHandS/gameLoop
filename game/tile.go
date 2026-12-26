@@ -15,8 +15,8 @@ const defaultCapacity = 3
 // TileProperties describes one kind of tile, such as grass or house.
 type TileProperties struct {
 	Name string `json:"name"`
-	// SpritePath marks a path for sprites, such as a dirt path. Units keep to
-	// these tiles, except when following an adventurer.
+	// SpritePath marks a path for sprites, such as a dirt path. Units never leave
+	// these tiles.
 	SpritePath bool `json:"spritePath"`
 	// CanBecomeSpritePath marks a tile that can be turned into a sprite path,
 	// such as grass.

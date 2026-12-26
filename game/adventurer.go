@@ -85,6 +85,7 @@ func (a *Adventurer) Command(c Command) {
 		old.command = CommandStop
 	}
 	a.active.command = c
+	a.active.settled = false
 }
 
 // Move sends the active army to a tile, which detaches it.
@@ -125,10 +126,10 @@ func (a *Adventurer) leaveArmies() {
 }
 
 // LeadArmies moves the adventurer's armies one tick, following their commands. route is
-// the way to the level's end points, and ground is where units can follow.
-func (a *Adventurer) LeadArmies(route, ground *Route) {
+// the way to the level's end points.
+func (a *Adventurer) LeadArmies(route *Route) {
 	for _, army := range a.armies {
-		army.update(route, ground)
+		army.update(route)
 	}
 }
 

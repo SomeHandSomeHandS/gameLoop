@@ -152,7 +152,7 @@ func checkCapacity(t *testing.T, c *Crowd) {
 // TestCrowd_NeverOverCapacity plays the shipped maps at random with many units of
 // all sizes, then lets them march and checks that they all settle down.
 func TestCrowd_NeverOverCapacity(t *testing.T) {
-	for seed := range uint64(6) {
+	for seed := range uint64(12) {
 		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) {
 			t.Parallel()
 			playAtRandom(t, seed)
@@ -171,7 +171,7 @@ func playAtRandom(t *testing.T, seed uint64) {
 		levels.setLevel()
 	}
 	level := levels.current
-	route, ground := NewRoute(level), NewGround(level)
+	route := NewRoute(level)
 
 	// The units start on different path tiles, so nothing is too full.
 	var units []*Unit
@@ -188,13 +188,18 @@ func playAtRandom(t *testing.T, seed uint64) {
 
 	tick := func(dir Dir, walking bool) {
 		a.Walk(dir, walking)
-		a.LeadArmies(route, ground)
+		a.LeadArmies(route)
 		for _, u := range units {
 			if u.army == nil {
 				u.Update(route)
 			}
 		}
 		checkCapacity(t, crowd)
+		for i, u := range units {
+			if !level.board.SpritePath(u.from) || !level.board.SpritePath(u.to) {
+				t.Fatalf("unit %d left the path between %v and %v", i, u.from, u.to)
+			}
+		}
 	}
 	var dir Dir
 	for i := range 1500 {
@@ -209,22 +214,28 @@ func playAtRandom(t *testing.T, seed uint64) {
 			p := tileAt(rng.IntN(tilesPerLayer))
 			if level.board.SpritePath(p) {
 				route.SetBlocked(p, !route.Blocked(p))
-				ground.SetBlocked(p, route.Blocked(p))
 			}
 		}
 		tick(dir, true)
 	}
 
-	route, ground = NewRoute(level), NewGround(level)
-	a.Command(CommandMarch)
-	for range 3000 {
-		tick(0, false)
-	}
-	for range 100 {
-		tick(0, false)
-		for i, u := range units {
-			if u.moving {
-				t.Fatalf("unit %d is still walking around at %v", i, u.tile())
+	route = NewRoute(level)
+	for _, command := range []Command{CommandFollowBehind, CommandMarch} {
+		a.Command(command)
+		if command == CommandMarch {
+			for _, a.active = range a.armies {
+				a.Command(command)
+			}
+		}
+		for range 3000 {
+			tick(0, false)
+		}
+		for range 100 {
+			tick(0, false)
+			for i, u := range units {
+				if u.moving {
+					t.Fatalf("%v: unit %d is still walking around at %v", command, i, u.tile())
+				}
 			}
 		}
 	}

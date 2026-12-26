@@ -64,7 +64,7 @@ func TestMove_EveryTileIsReachedInTheEnd(t *testing.T) {
 		goal := tileAt(i)
 		u.Entity = u.Entity.placedAt(unitPosition(start))
 		u.from, u.to = start, start
-		if g.ground.Blocked(goal) || g.ground.To(goal).stepsFrom(start) == unreachable {
+		if g.route.Blocked(goal) || g.route.To(goal).stepsFrom(start) == unreachable {
 			continue
 		}
 		g.playTick(Orders{goal: goal, moving: true})
@@ -106,16 +106,17 @@ func TestMove_OverflowsToTilesNextToIt(t *testing.T) {
 	}
 }
 
-func TestMove_ToAHouseStopsNextToIt(t *testing.T) {
+func TestMove_OffThePathStopsOnTheClosestPathTile(t *testing.T) {
 	g := followGame(t, CommandFollowBehind, image.Pt(3, 8), image.Pt(3, 8))
-	goal := image.Pt(5, 5)
-	if !g.ground.Blocked(goal) {
-		t.Fatal("want a tile that can't be crossed")
-	}
-	g.playTick(Orders{goal: goal, moving: true})
-	playTurns(t, g, 5)
-	if u := g.units[0]; tilesApart(u.to, goal) != 1 {
-		t.Errorf("unit is on %v, not next to %v", u.to, goal)
+	for goal, want := range map[image.Point]image.Point{
+		{X: 5, Y: 5}:  {X: 3, Y: 5},  // house
+		{X: 1, Y: 11}: {X: 1, Y: 12}, // grass
+	} {
+		g.playTick(Orders{goal: goal, moving: true})
+		playTurns(t, g, 15)
+		if u := g.units[0]; u.to != want {
+			t.Errorf("sent to %v: unit is on %v, want %v", goal, u.to, want)
+		}
 	}
 }
 

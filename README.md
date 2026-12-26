@@ -49,8 +49,8 @@ The panel on the right of the map shows, from top to bottom:
 
 - The turn, the phase, and the time until the next phase. When more fights wait for their
   round in combat, it shows the longest that it can take.
-- The active army's size and weight, and whether it is attached: following, catching up, or detached
-  with what it does instead. The button next to it attaches or detaches it.
+- The active army's size and weight, and whether it is attached: following, [catching up or unable to
+  get there](#catching-up), or detached with what it does instead. The button next to it attaches or detaches it.
 - The tile that was last clicked, and every army with someone on it: how many of them are
   there, and the health and weight of the whole army.
 - The battle stats in the combat phase, and the controls at other times.
@@ -98,18 +98,16 @@ whole tiles, but at least 1. An army counts with the speed of its slowest unit. 
 is `tilesPerSpeed` in `game/phase.go`. Units always end the phase on a whole tile, so
 they don't set off when there is too little time left to get to the next one.
 
-A unit that follows the adventurer but can't get to its place in line with the tiles and
-time it has left goes as close as it can on the sprite path, and stops there. If it is on
-the grass, it returns to the path. In the next main phase it tries again. The same limit
-goes for an army that marches or was sent to a tile: units off the path return to it first, as far as their
-speed lets them.
+An army that can't get where it is going with the tiles and time it has left goes as far as it
+can, in [formation](#formation), and goes on in the next main phase.
 
 Once the adventurer stops next to an enemy, the units that follow spread out onto free
-tiles next to that enemy army, on the grass too, so that they take part in the fight. The
+path tiles next to that enemy army, so that they take part in the fight. The
 same happens when the first marching units get to an end point next to an enemy. A unit
 picks from the tiles that it has the speed and time left to get to: first those with the
-fewest others of its army, then the closest. One that can't get to any goes as close as it
-can on the path, and tries again in the next main phase.
+fewest others of its army, then the closest. One that can't get to any stays in formation,
+and tries again in the next main phase. As units don't leave the path, only a few fit next to an
+enemy at the end of a narrow one.
 
 ### Attacking
 
@@ -255,7 +253,7 @@ All maps share it, and every tile number used in a map has to be in it.
 | --- | --- |
 | `name` | What the tile is |
 | `sprites` | The tile numbers that show it, counted across the tile sheet from 0 at the top left |
-| `spritePath` | Units keep to these tiles, like the dirt path, except when following an adventurer or sent to a tile |
+| `spritePath` | Units never leave these tiles, like the dirt path |
 | `canBecomeSpritePath` | It can be turned into a sprite path, like grass |
 | `traversable` | It can be crossed, unlike a house. A sprite path has to be traversable |
 | `capacity` | How much space it has for entities, more than 0. Optional, 3 if left out |
@@ -354,19 +352,38 @@ the attached army.
 - A detached army does what it was last told: stop, march to the end point, or go to a tile. Each of
   those orders also detaches an attached army.
 
-An army that was sent to a tile stays there. It can cross grass. Units that don't fit on the tile, or can't get
-there, go to the closest ones. On an enemy's tile or next to one, they spread out around that enemy army
-to fight it. All of this takes place in the main phase, within the army's speed, whenever the order was given. If
-the tile is too far for one turn, they stop on the sprite path on the way, and on the grass only where no path
-gets them closer. The rules are in `game/adventurer.go`, `game/army.go` and `game/move.go`.
+An army that was sent to a tile stays there. If that is off the path, such as on grass, it goes to the closest
+path tile instead. Units that don't fit on one tile go to the closest ones. On an enemy's tile or next to one, they
+spread out on the path around that enemy army to fight it. All of this takes place in the main phase, within the
+army's speed, whenever the order was given. The rules are in `game/adventurer.go`, `game/army.go` and `game/move.go`.
 
-An army moves at the speed of its slowest unit, whether it follows or marches. Its
-weight is that of all its units together, without the adventurer.
+An army's weight is that of all its units together, without the adventurer.
 
-Units keep to the sprite path, except when following: then they cross any
-`traversable` tile, such as grass, but not a house. If the place behind or in front
-of the adventurer can't be walked on or is full, a unit goes to the nearest free tile. Told to
-march, units on the grass return to the path first.
+### Formation
+
+The units of an army move together, all at the speed of the slowest one. They set off at the same time, and
+those in front wait for any who are further back. So the army closes up first, and everyone gets there at
+the same time. Only units that can reach a tile next to an enemy in this main phase go there on their own, and new units
+stay behind until they can move.
+
+- Following, the army lines up along the path, one unit on each tile, behind or in front of the adventurer. The line
+  goes around corners, and skips tiles without room.
+- Marching or sent to a tile, it gathers on one tile, or on as few as it fits on. The whole army marches to the same end
+  point.
+
+Units never leave the sprite path, whatever the command. If the adventurer does, the army lines up from the path tile
+closest to it. The rules are in `game/together.go`.
+
+### Catching up
+
+A sign over the last unit of the attached army, or to its left if someone stands above it, shows when the army isn't with the adventurer:
+
+- A yellow sign with two green arrows means that the army is catching up. The arrows point to the adventurer's side.
+- A red sign with a white cross means that the army can't get there: no path tile that it can reach is next to the
+  adventurer. That is the case when the adventurer is out on the grass, or when a blocked tile, an enemy, or units that
+  stay where they are, are in the way. The army waits as close as it can get, and follows again once there is a way.
+
+Neither shows while every unit is in line, or fights next to the adventurer. This is in `game/pursuit.go`.
 
 `entities.json` lists the kinds of entity, under `adventurers`, `armyUnits` and
 `enemies`. You play the adventurer named `Hero`, every start point gets the unit named
