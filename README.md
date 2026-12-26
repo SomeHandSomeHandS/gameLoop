@@ -226,21 +226,23 @@ their tile. The adventurer and units get a blue health bar once they are hurt.
 
 ### The boss
 
-The Red Knight, who is very large, guards the door on the house map. He is an enemy like the
+The Red Knight, who is very large, guards the door on the simple and house maps. He is an enemy like the
 others, but holds two tiles side by side. Units heading for an end point that an enemy
 holds go to the path tiles next to that enemy instead, and fight from there.
 
 An army of three medium enemies waits in front of him. Units go for them first, as they
 are in the way.
 
-While he stands, a new wave of units sets off every few turns: one from each start
+On the house map, while he stands, a new wave of units sets off every few turns: one from each start
 point that has room, up to the [friendly cap](#friendly-cap). Once he is defeated the waves stop, and the units go on to the
 door. His stats are in `entities.json`, and the map file sets his place and the waves.
 
 ## Maps
 
-The maps are `levels/cool.json`, `levels/sweet.json` and `levels/house.json`,
-played in that order. Each has a name and one or more layers of 15 by 15 tile
+The maps are `levels/simple.json`, `levels/cool.json`, `levels/sweet.json` and
+`levels/house.json`, played in that order. The first one is for quick testing: one start
+point at the bottom, a path one tile wide, and the Red Knight and his three guards at the
+door, with no waves. Each map has a name and one or more layers of 15 by 15 tile
 numbers, drawn in order. To add a map, add its file name to `levelFiles` in
 `game/levels.go`.
 

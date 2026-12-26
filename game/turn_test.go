@@ -6,9 +6,15 @@ import (
 	"testing"
 )
 
-// newTestGame returns a game on the first shipped map, at its first tick. Everyone
-// gets their best rolls, so that battles always go the same way.
+// newTestGame returns a game on the cool map, as newGameOn does.
 func newTestGame(t *testing.T) *Game {
+	t.Helper()
+	return newGameOn(t, "cool layer")
+}
+
+// newGameOn returns a game on the shipped map with the given name, at its first tick.
+// Everyone gets their best rolls, so that battles always go the same way.
+func newGameOn(t *testing.T, name string) *Game {
 	t.Helper()
 	t.Chdir("..")
 	g, err := NewGame()
@@ -16,6 +22,13 @@ func newTestGame(t *testing.T) *Game {
 		t.Fatal(err)
 	}
 	g.roll = highRoll
+	for g.levels.current.Name != name {
+		if len(g.levels.next) == 0 {
+			t.Fatalf("no map is called %q", name)
+		}
+		g.levels.setLevel()
+	}
+	g.startLevel()
 	return g
 }
 
