@@ -28,7 +28,7 @@ func giveArmy(a *Adventurer, command Command, units ...*Unit) *Army {
 
 func lead(a *Adventurer, r *Route, ticks int) {
 	for range ticks {
-		a.LeadArmies(r, r)
+		a.LeadArmies(r)
 	}
 }
 
@@ -52,6 +52,27 @@ func TestRecruit(t *testing.T) {
 	}
 }
 
+func TestRecruit_ArmyFitsOnOneTile(t *testing.T) {
+	a := adventurerOn(image.Pt(5, 5))
+	near, other := image.Pt(5, 5), image.Pt(6, 5)
+	units := append(unitsOn(near, SizeMedium, SizeLarge, SizeMedium, SizeVerySmall, SizeLarge), unitsOn(other, SizeSmall)...)
+	a.Recruit(units)
+	// The second medium one doesn't fit any more, and starts an army that waits. The very small one
+	// still fits in the first. The last one is on another tile than the second army.
+	want := [][]*Unit{{units[0], units[1], units[3]}, {units[2], units[4]}, {units[5]}}
+	if len(a.armies) != len(want) {
+		t.Fatalf("got %d armies, want %d", len(a.armies), len(want))
+	}
+	for i, army := range a.armies {
+		if !slices.Equal(army.units, want[i]) {
+			t.Errorf("army %d has %d units, want %d", i, len(army.units), len(want[i]))
+		}
+		if army.attached() != (i == 0) {
+			t.Errorf("army %d attached is %v", i, army.attached())
+		}
+	}
+}
+
 func TestCommand_OnlyOwnArmy(t *testing.T) {
 	end := image.Pt(14, 14)
 	r := NewRoute(testLevel([]image.Point{end}))
@@ -68,17 +89,17 @@ func TestCommand_OnlyOwnArmy(t *testing.T) {
 	checkStandingOn(t, ub, image.Pt(3, 11))
 }
 
-func TestArmy_FollowsInLine(t *testing.T) {
+func TestArmy_FollowsOnOneTile(t *testing.T) {
 	r := NewRoute(testLevel(nil))
 	for _, tt := range []struct {
 		command Command
 		heading Dir
-		want    [2]image.Point
+		want    image.Point
 	}{
-		{CommandFollowBehind, DirRight, [2]image.Point{{X: 6, Y: 7}, {X: 5, Y: 7}}},
-		{CommandFollowBehind, DirUp, [2]image.Point{{X: 7, Y: 8}, {X: 7, Y: 9}}},
-		{CommandFollowInFront, DirRight, [2]image.Point{{X: 8, Y: 7}, {X: 9, Y: 7}}},
-		{CommandFollowInFront, DirDown, [2]image.Point{{X: 7, Y: 8}, {X: 7, Y: 9}}},
+		{CommandFollowBehind, DirRight, image.Point{X: 6, Y: 7}},
+		{CommandFollowBehind, DirUp, image.Point{X: 7, Y: 8}},
+		{CommandFollowInFront, DirRight, image.Point{X: 8, Y: 7}},
+		{CommandFollowInFront, DirDown, image.Point{X: 7, Y: 8}},
 	} {
 		a := adventurerOn(image.Pt(7, 7))
 		a.heading = tt.heading
@@ -86,8 +107,8 @@ func TestArmy_FollowsInLine(t *testing.T) {
 		a.Recruit(units)
 		a.Command(tt.command)
 		lead(a, r, 10*ticksPerTile)
-		for i, u := range units {
-			checkStandingOn(t, u, tt.want[i])
+		for _, u := range units {
+			checkStandingOn(t, u, tt.want)
 		}
 	}
 }
@@ -99,7 +120,7 @@ func TestArmy_FollowsMovingAdventurer(t *testing.T) {
 	a.Recruit([]*Unit{u})
 	for range 5 * ticksPerTile {
 		a.Walk(DirRight, true)
-		a.LeadArmies(r, r)
+		a.LeadArmies(r)
 	}
 	a.Walk(0, false)
 	lead(a, r, 2*ticksPerTile)
@@ -118,7 +139,7 @@ func TestArmy_FasterUnitsRunSteadily(t *testing.T) {
 		a.Command(command)
 		for tick := range 100 {
 			a.Walk(DirRight, true)
-			a.LeadArmies(r, r)
+			a.LeadArmies(r)
 			// The first tiles are for getting into place.
 			if tick > 3*ticksPerTile && !u.moving {
 				t.Fatalf("%v: unit stopped at tick %d while the adventurer was walking", command, tick)
@@ -136,8 +157,8 @@ func TestArmy_MovesAtSlowestSpeed(t *testing.T) {
 		// The slowest is neither first nor last, so that the order doesn't matter.
 		units := []*Unit{
 			NewUnit(fast, image.Pt(9, 7)),
-			NewUnit(slow, image.Pt(9, 8)),
-			NewUnit(fast, image.Pt(9, 6)),
+			NewUnit(slow, image.Pt(9, 7)),
+			NewUnit(fast, image.Pt(9, 7)),
 		}
 		loner := NewUnit(fast, image.Pt(2, 7))
 		a.Recruit(units)
@@ -147,7 +168,7 @@ func TestArmy_MovesAtSlowestSpeed(t *testing.T) {
 			for i, u := range units {
 				before[i] = [2]float64{u.x, u.y}
 			}
-			a.LeadArmies(r, r)
+			a.LeadArmies(r)
 			for i, u := range units {
 				moved := math.Abs(u.x-before[i][0]) + math.Abs(u.y-before[i][1])
 				if moved != slow.Speed {
@@ -180,61 +201,6 @@ func TestArmy_CombinedWeight(t *testing.T) {
 	})
 	if got := a.attached().weight(); got != 3.5 {
 		t.Errorf("army weighs %v, want 3.5", got)
-	}
-}
-
-func TestArmy_CrossesGrassOnlyToFollow(t *testing.T) {
-	// The path is one column, with grass on both sides and a wall in the grass.
-	end := image.Pt(5, 0)
-	level := testLevel([]image.Point{end})
-	for i := range tilesPerLayer {
-		if tileAt(i).X != 5 {
-			level.Layers[0][i] = testGrass
-		}
-	}
-	for _, p := range column(7, 5, 9) {
-		level.Layers[0][tileIndex(p)] = testWall
-	}
-	if err := level.init(testTiles); err != nil {
-		t.Fatal(err)
-	}
-	route, ground := NewRoute(level), NewGround(level)
-	a := adventurerOn(image.Pt(5, 7))
-	units := []*Unit{NewUnit(testEntity, image.Pt(5, 6)), NewUnit(testEntity, image.Pt(5, 8))}
-	a.Recruit(units)
-	run := func(ticks int) {
-		t.Helper()
-		for range ticks {
-			a.LeadArmies(route, ground)
-			for _, u := range units {
-				if ground.Blocked(u.tile()) {
-					t.Fatalf("unit walked into the wall at %v", u.tile())
-				}
-			}
-		}
-	}
-
-	// The adventurer is across the wall, so the units have to go around it.
-	a.x, a.y = unitPosition(image.Pt(10, 7))
-	run(20 * ticksPerTile)
-	checkStandingOn(t, units[0], image.Pt(9, 7))
-	checkStandingOn(t, units[1], image.Pt(8, 7))
-
-	// Marching brings them back to the path, and they stay on it.
-	a.Command(CommandMarch)
-	joined := make([]bool, len(units))
-	for range 30 * ticksPerTile {
-		run(1)
-		for i, u := range units {
-			onPath := !route.Blocked(u.tile())
-			if joined[i] && !onPath {
-				t.Fatalf("unit left the path again at %v", u.tile())
-			}
-			joined[i] = joined[i] || onPath
-		}
-	}
-	for _, u := range units {
-		checkStandingOn(t, u, end)
 	}
 }
 

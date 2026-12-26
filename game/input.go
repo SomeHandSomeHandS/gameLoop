@@ -16,6 +16,10 @@ const (
 	DirLeft
 )
 
+func (d Dir) opposite() Dir {
+	return (d + 2) % 4
+}
+
 type mouseState int
 
 const (

@@ -32,33 +32,12 @@ type Route struct {
 
 // NewRoute works out the routes for a level.
 func NewRoute(level *Level) *Route {
-	return newRoute(level, level.board.SpritePath)
-}
-
-// NewGround is like NewRoute, but also crosses every other traversable tile, such
-// as grass. Units that follow an adventurer walk on it.
-func NewGround(level *Level) *Route {
-	return newRoute(level, level.board.Traversable)
-}
-
-func newRoute(level *Level, open func(image.Point) bool) *Route {
 	r := &Route{ends: level.Ends}
 	for i := range r.blocked {
-		r.blocked[i] = !open(tileAt(i))
+		r.blocked[i] = !level.board.SpritePath(tileAt(i))
 	}
 	r.recalculate()
 	return r
-}
-
-// joining returns the way over ground to the nearest tile that r leads on from.
-func (r *Route) joining(ground *Route) *Route {
-	var tiles []image.Point
-	for i, steps := range r.steps {
-		if steps != unreachable {
-			tiles = append(tiles, tileAt(i))
-		}
-	}
-	return ground.To(tiles...)
 }
 
 // SetBlocked blocks or opens a tile and reroutes. Tiles off the map are ignored.
@@ -125,6 +104,20 @@ func (r *Route) stepsFrom(p image.Point) int {
 		return unreachable
 	}
 	return r.steps[tileIndex(p)]
+}
+
+// stepsOut is like stepsFrom, but also counts the way out of a tile that is itself blocked.
+func (r *Route) stepsOut(p image.Point) int {
+	if !r.Blocked(p) {
+		return r.stepsFrom(p)
+	}
+	best := unreachable
+	for _, step := range dirSteps {
+		if steps := r.stepsFrom(p.Add(step)); steps != unreachable && (best == unreachable || steps+1 < best) {
+			best = steps + 1
+		}
+	}
+	return best
 }
 
 // recalculate spreads out from all the end points at once, one step at a time, so

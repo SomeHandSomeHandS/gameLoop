@@ -93,10 +93,18 @@ func (c *Crowd) enemies() []*Enemy {
 // adventurer, who doesn't count. With
 // standingOnly it also leaves out everyone who is moving, and so about to make room.
 func (c *Crowd) used(except *Entity, standingOnly bool) [tilesPerLayer]float64 {
+	return c.usedBy(func(m occupant) bool {
+		return m.entity() != except && !(standingOnly && m.entity().moving)
+	})
+}
+
+// usedBy returns how much space is taken on each tile by everyone that counts picks. The
+// adventurer never takes any.
+func (c *Crowd) usedBy(counts func(occupant) bool) [tilesPerLayer]float64 {
 	var used [tilesPerLayer]float64
 	for _, m := range c.members {
 		e := m.entity()
-		if _, ok := m.(*Adventurer); ok || e == except || standingOnly && e.moving {
+		if _, ok := m.(*Adventurer); ok || !counts(m) {
 			continue
 		}
 		tiles := m.occupied()

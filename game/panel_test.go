@@ -260,7 +260,7 @@ func TestPanel_EverythingFits(t *testing.T) {
 			check("phase", g.phaseLines(), phaseTop, barTop)
 			check("army", g.armyLines(), armyTop, tileTop)
 			for _, army := range g.player.armies {
-				if status := army.lines()[1]; panelLeft+len(status)*charWidth > attachLeft {
+				if status := army.lines(g.route)[1]; panelLeft+len(status)*charWidth > attachLeft {
 					t.Errorf("%q runs into the button", status)
 				}
 			}

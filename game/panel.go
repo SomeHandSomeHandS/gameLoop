@@ -168,7 +168,7 @@ func (g *Game) armyLines() []string {
 	if g.player.active == nil {
 		return []string{"Army: none"}
 	}
-	return g.player.active.lines()
+	return g.player.active.lines(g.route)
 }
 
 // drawPanel shows the phase, the active army, the selected tile, the battle stats and the buttons.

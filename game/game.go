@@ -24,8 +24,6 @@ type Game struct {
 	levels *Levels
 	player *Adventurer
 	route  *Route
-	// ground is where units can follow the player, including off the sprite path.
-	ground *Route
 	// units are all the army units on the map, recruited or not.
 	units []*Unit
 
@@ -142,7 +140,6 @@ func (g *Game) nextLevel() {
 // from the start phase. The adventurer leaves its armies behind on the last level.
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
-	g.ground = NewGround(g.levels.current)
 	g.player.leaveArmies()
 	g.player.scene = scene{}
 	g.phases = PhaseLoop{}
@@ -234,9 +231,7 @@ func (g *Game) waveDue() bool {
 // stay blocked.
 func (g *Game) toggleBlocked(tile image.Point) {
 	if g.levels.current.board.SpritePath(tile) {
-		blocked := !g.route.Blocked(tile)
-		g.route.SetBlocked(tile, blocked)
-		g.ground.SetBlocked(tile, blocked)
+		g.route.SetBlocked(tile, !g.route.Blocked(tile))
 	}
 }
 
@@ -429,7 +424,7 @@ func (g *Game) move() {
 		u.tilesLeft = min(u.tilesLeft, inTime)
 	}
 
-	g.player.LeadArmies(g.route, g.ground)
+	g.player.LeadArmies(g.route)
 	for _, u := range g.units {
 		if u.army == nil {
 			u.Update(g.route)
@@ -477,6 +472,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		drawPositions(screen, army)
 	}
 
+	g.drawPursuit(screen)
 	drawClinks(screen, g.crowd.members)
 	g.drawPanel(screen)
 	if g.mode == ModeDefeat {

@@ -24,6 +24,10 @@ type Unit struct {
 	// waiting is whether the unit was recruited as a new one and can't move yet, which it
 	// can after the next standby phase.
 	waiting bool
+
+	// resting is whether the unit, while in no army, had nowhere left to go when it last
+	// could move.
+	resting bool
 }
 
 // NewUnit places an army unit on a tile.
@@ -60,33 +64,60 @@ func (u *Unit) Halt() {
 // off again if that changes.
 func (u *Unit) Update(route *Route) {
 	u.walk(route, u.Speed)
+	if u.moving {
+		u.resting = false
+	} else if u.tilesLeft >= 1 {
+		u.resting = true
+	}
+}
+
+// staysPut reports whether the unit has nowhere to go for now, and so is in the way of others.
+func (u *Unit) staysPut() bool {
+	if u.army != nil {
+		return u.army.settled
+	}
+	return u.resting
 }
 
 // walk is Update at a given speed.
 func (u *Unit) walk(route *Route, speed float64) {
+	u.turnBack(route)
+	if u.arrived() {
+		u.from = u.to
+		dir, ok := u.nextStep(route)
+		if !ok || u.tilesLeft < 1 {
+			u.moving = false
+			return
+		}
+		u.setOff(dir)
+	}
+	u.stepOn(speed)
+}
+
+// turnBack has the unit go back to the tile it came from if the one ahead was blocked mid-step.
+func (u *Unit) turnBack(route *Route) {
 	if route.Blocked(u.to) && !route.Blocked(u.from) {
-		// The tile ahead was blocked mid-step, so turn back.
 		u.from, u.to = u.to, u.from
 	}
+}
 
+// arrived reports whether the unit stands on a tile, instead of being between two.
+func (u *Unit) arrived() bool {
 	x, y := unitPosition(u.to)
-	if u.x == x && u.y == y {
-		u.from = u.to
-		if u.tilesLeft < 1 {
-			u.moving = false
-			return
-		}
-		dir, ok := u.nextStep(route)
-		if !ok {
-			u.moving = false
-			return
-		}
-		u.tilesLeft--
-		u.heading = dir
-		u.to = u.to.Add(dirSteps[dir])
-		x, y = unitPosition(u.to)
-	}
+	return u.x == x && u.y == y
+}
 
+// setOff has a unit that stands on a tile start on its way to the next one in dir.
+func (u *Unit) setOff(dir Dir) {
+	u.tilesLeft--
+	u.heading = dir
+	u.to = u.to.Add(dirSteps[dir])
+	u.moving = true
+}
+
+// stepOn moves the unit one tick closer to the tile ahead.
+func (u *Unit) stepOn(speed float64) {
+	x, y := unitPosition(u.to)
 	if x > u.x {
 		u.facing = DirRight
 	} else if x < u.x {
@@ -132,14 +163,4 @@ func unitPosition(tile image.Point) (x, y float64) {
 // approach moves from towards to by up to speed.
 func approach(from, to, speed float64) float64 {
 	return min(max(to, from-speed), from+speed)
-}
-
-// reachable returns a route over ground on which every tile that the unit can walk to has a
-// way. The tiles next to it are included in case its own was just blocked.
-func (u *Unit) reachable(ground *Route) *Route {
-	from := []image.Point{u.to}
-	for _, step := range dirSteps {
-		from = append(from, u.to.Add(step))
-	}
-	return ground.To(from...)
 }
