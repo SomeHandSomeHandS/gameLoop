@@ -183,11 +183,10 @@ func TestButtons_DoWhatTheirKeysDo(t *testing.T) {
 	g := newTestGame(t)
 	g.click(corner(g.levels.current.Starts[0]), &Orders{})
 	press(t, g, "2")
-	if g.player.formation != CommandFollowBehind {
-		t.Error("a command worked in the start phase")
+	if g.player.formation != CommandFollowInFront {
+		t.Error("the command didn't work in the start phase")
 	}
 	playUntil(t, g, PhaseStandby)
-	press(t, g, "2")
 	g.player.x, g.player.y = g.units[0].x, g.units[0].y
 	press(t, g, "R")
 	army := g.player.attached()

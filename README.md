@@ -31,7 +31,7 @@ go run ./cmd
 | R | Nothing | Units on the map within 4 tiles join the army, in the standby phase |
 | Right click | Nothing | Send the active [army](#adventurers-and-armies) to that tile, in any phase |
 | T | Nothing | Attach the active army to the adventurer, or detach it, in any phase |
-| 1 | Nothing | Active army follows behind the adventurer; the commands on 1 to 4 are for the standby phase |
+| 1 | Nothing | Active army follows behind the adventurer; the commands on 1 to 4 work in any phase |
 | 2 | Nothing | Active army follows in front of the adventurer |
 | 3 | Nothing | Active army stops |
 | 4 | Nothing | Active army marches to the end point |
@@ -81,8 +81,8 @@ starts over at turn 1 when the map changes.
 | Phase | Ticks | What can happen |
 | --- | --- | --- |
 | Start | 5 | Nothing yet |
-| Standby | 180 | Have units on the map join, and command the active army |
-| Main | 120 | All units move, and new ones can be [recruited](#recruiting). At the very end, the game finds the fights for combat |
+| Standby | 180 | Have units on the map join |
+| Main | 120 | All units move, armies carry out their commands, and new ones can be [recruited](#recruiting). At the very end, the game finds the fights for combat |
 | Combat | 240 | The fights happen, and the battle stats show |
 | Second main | 120 | New units can be recruited. Units don't move |
 | End | 5 | Nothing yet |

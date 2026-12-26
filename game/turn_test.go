@@ -44,7 +44,7 @@ func playUntil(t *testing.T, g *Game, p Phase) {
 	t.Fatalf("never got to the %v phase", p)
 }
 
-func TestTurn_RecruitsAndCommandsOnlyInStandby(t *testing.T) {
+func TestTurn_RecruitsOnlyInStandby(t *testing.T) {
 	g := newTestGame(t)
 	u := g.units[0]
 	for p := PhaseStart; p <= PhaseEnd; p++ {
@@ -52,12 +52,37 @@ func TestTurn_RecruitsAndCommandsOnlyInStandby(t *testing.T) {
 		g.player.leaveArmies()
 		playUntil(t, g, p)
 		g.player.x, g.player.y = u.x, u.y
-		g.playTick(Orders{recruit: true, command: CommandStop, commanding: true})
+		g.playTick(Orders{recruit: true})
 		if got, want := u.army != nil, p == PhaseStandby; got != want {
 			t.Errorf("%v: recruited is %v, want %v", p, got, want)
 		}
-		if got, want := u.army != nil && u.army.command == CommandStop, p == PhaseStandby; got != want {
-			t.Errorf("%v: commanded is %v, want %v", p, got, want)
+	}
+}
+
+func TestTurn_CommandsInAnyPhaseCarriedOutInMain(t *testing.T) {
+	g := followGame(t, CommandStop, image.Pt(7, 12), image.Pt(3, 12))
+	u, army := g.units[0], g.player.active
+	for p := PhaseStart; p <= PhaseEnd; p++ {
+		for _, command := range []Command{CommandFollowBehind, CommandFollowInFront, CommandMarch} {
+			army.command = CommandStop
+			u.Entity = u.Entity.placedAt(unitPosition(image.Pt(3, 12)))
+			u.from, u.to = image.Pt(3, 12), image.Pt(3, 12)
+			playUntil(t, g, p)
+			x, y := u.x, u.y
+			g.playTick(Orders{command: command, commanding: true})
+			if army.command != command {
+				t.Fatalf("%v: army has command %v, want %v", p, army.command, command)
+			}
+			for g.phases.current != PhaseMain {
+				if u.x != x || u.y != y {
+					t.Fatalf("%v in %v: moved in %v", command, p, g.phases.current)
+				}
+				g.playTick(Orders{})
+			}
+			playUntil(t, g, PhaseCombat)
+			if u.x == x && u.y == y {
+				t.Errorf("%v in %v: wasn't carried out in main", command, p)
+			}
 		}
 	}
 }

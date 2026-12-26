@@ -56,7 +56,6 @@ type button struct {
 var buttons = newButtons()
 
 func newButtons() []button {
-	inStandby := func(g *Game) bool { return g.phases.current == PhaseStandby }
 	top := []button{
 		{
 			label:   "Shift New unit",
@@ -66,7 +65,7 @@ func newButtons() []button {
 		{
 			label:   "R Join army",
 			press:   func(_ *Game, o *Orders) { o.recruit = true },
-			enabled: inStandby,
+			enabled: func(g *Game) bool { return g.phases.current == PhaseStandby },
 		},
 		{
 			label:   "N Next map",
@@ -76,9 +75,10 @@ func newButtons() []button {
 	}
 	command := func(label string, c Command) button {
 		return button{
-			label:   label,
-			press:   func(_ *Game, o *Orders) { o.command, o.commanding = c, true },
-			enabled: inStandby,
+			label: label,
+			press: func(_ *Game, o *Orders) { o.command, o.commanding = c, true },
+			// How to follow is also kept for the first army.
+			enabled: func(g *Game) bool { return c.follows() || g.player.active != nil },
 			chosen: func(g *Game) bool {
 				if g.player.active == nil {
 					return g.player.formation == c

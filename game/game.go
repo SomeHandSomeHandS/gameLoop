@@ -290,6 +290,9 @@ func (g *Game) playTick(o Orders) {
 	// The adventurer can walk and attack in every phase, and everyone else only in theirs.
 	g.player.Walk(o.dir, o.walking)
 	// Armies take these orders at any time, but carry them out only in the main phase.
+	if o.commanding {
+		g.player.Command(o.command)
+	}
 	if o.toggleAttached {
 		g.player.ToggleAttached()
 	}
@@ -317,9 +320,6 @@ func (g *Game) playTick(o Orders) {
 	if g.phases.current == PhaseStandby {
 		if o.recruit {
 			g.player.Recruit(g.units)
-		}
-		if o.commanding {
-			g.player.Command(o.command)
 		}
 		if g.phases.ticksLeft() == 1 {
 			for _, u := range g.units {
