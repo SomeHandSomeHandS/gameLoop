@@ -37,6 +37,13 @@ const (
 	attachWidth = 62
 	attachLeft  = screenWidth - 5 - attachWidth
 	attachTop   = armyTop + panelLine + 1
+
+	// The buttons to pause and skip the phase are to the right of the phase's second line.
+	skipWidth  = 42
+	skipLeft   = screenWidth - 5 - skipWidth
+	pauseWidth = 52
+	pauseLeft  = skipLeft - buttonGap - pauseWidth
+	pauseTop   = phaseTop + panelLine + 1
 )
 
 // button is a part of the panel to click. Each one does the same as its key.
@@ -105,7 +112,26 @@ func newButtons() []button {
 		press:   func(_ *Game, o *Orders) { o.toggleAttached = true },
 		enabled: func(g *Game) bool { return g.player.active != nil },
 	}
-	return append(append(buttonRow(buttonsTop, top), attach), buttonRow(buttonsTop+buttonHeight+buttonGap, bottom)...)
+	pause := button{
+		label: "P Pause",
+		labelNow: func(g *Game) string {
+			if g.phases.paused {
+				return "P Resume"
+			}
+			return "P Pause"
+		},
+		area:    image.Rect(pauseLeft, pauseTop, pauseLeft+pauseWidth, pauseTop+buttonHeight),
+		press:   func(_ *Game, o *Orders) { o.togglePause = true },
+		enabled: func(*Game) bool { return true },
+		chosen:  func(g *Game) bool { return g.phases.paused },
+	}
+	skip := button{
+		label:   "K Skip",
+		area:    image.Rect(skipLeft, pauseTop, skipLeft+skipWidth, pauseTop+buttonHeight),
+		press:   func(_ *Game, o *Orders) { o.skip = true },
+		enabled: func(*Game) bool { return true },
+	}
+	return append(append(buttonRow(buttonsTop, top), attach, pause, skip), buttonRow(buttonsTop+buttonHeight+buttonGap, bottom)...)
 }
 
 // buttonRow places buttons next to each other, as wide as the panel together. The space that
@@ -183,7 +209,7 @@ func (g *Game) drawPanel(screen *ebiten.Image) {
 
 	printLines(screen, armyTop, g.armyLines())
 	printLines(screen, tileTop, g.selectedLines())
-	if b := g.liveBattle(); b != nil {
+	if b := g.shownBattle(); b != nil {
 		printLines(screen, battleTop, b.lines())
 	} else {
 		printLines(screen, battleTop, helpLines)
@@ -194,6 +220,15 @@ func (g *Game) drawPanel(screen *ebiten.Image) {
 	for _, b := range buttons {
 		b.draw(screen, g)
 	}
+}
+
+// shownBattle returns the battle to show the stats of, or nil. They show in the combat phase, and
+// in the second main phase if the player skipped combat.
+func (g *Game) shownBattle() *battle {
+	if g.phases.current == PhaseSecond && g.battle != nil && g.battle.skipped {
+		return g.battle
+	}
+	return g.liveBattle()
 }
 
 // helpLines are the controls that have no button. They show when there is no battle.
@@ -242,21 +277,29 @@ func (g *Game) phaseLines() []string {
 	tps := fmt.Sprintf("%.0f TPS", ebiten.ActualTPS())
 	lines := []string{fmt.Sprintf("%-*s%s", panelChars-len(tps), now, tps)}
 	if g.mode == ModeTitle {
-		return append(lines, "Click or press Space to start")
+		return append(lines, "Click/Space to start")
 	}
 	return append(lines, g.timeLeft())
 }
 
-// timeLeft says how long it is until the next phase. Fights that wait for their round can make
-// the combat phase longer, but they can also turn out to be off.
+// timeLeft says how long it is until the next phase, or until a paused one waits. Fights that wait for their round can make
+// the combat phase longer, but they can also turn out to be off, so then "<" is before the time.
 func (g *Game) timeLeft() string {
+	next := g.phases.current.next()
+	if g.phases.held() {
+		return fmt.Sprintf("%v on Resume", next)
+	}
 	ticks, about := g.phases.ticksLeft(), ""
 	if b := g.liveBattle(); b != nil && len(b.waiting) > 0 {
 		rounds := (len(b.waiting) + maxFights - 1) / maxFights
 		ticks += rounds * combatSteps * stepTicks
-		about = "up to "
+		about = "<"
 	}
-	return fmt.Sprintf("Next: %v in %s%.1f s", g.phases.current.next(), about, float64(ticks)/ebiten.DefaultTPS)
+	seconds := fmt.Sprintf("in %s%.1f s", about, float64(ticks)/ebiten.DefaultTPS)
+	if g.phases.paused {
+		return "Pauses " + seconds
+	}
+	return fmt.Sprintf("%v %s", next, seconds)
 }
 
 // selectedLines tells about the selected tile and the armies of those who stand on it.

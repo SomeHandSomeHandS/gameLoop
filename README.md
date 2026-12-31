@@ -35,6 +35,8 @@ go run ./cmd
 | 2 | Nothing | Active army follows in front of the adventurer |
 | 3 | Nothing | Active army stops |
 | 4 | Nothing | Active army marches to the end point |
+| P | Nothing | [Pause](#pausing-and-skipping) the current phase, or resume it |
+| K | Nothing | [Skip](#pausing-and-skipping) to the next phase |
 | B | Nothing | Block or open the path tile under the mouse cursor, which reroutes the units |
 | N | Nothing | Switch to the next map, up to the last one |
 | Enter | Nothing | Try again after the adventurer has fallen |
@@ -47,13 +49,14 @@ effect, but the adventurer only walks after it.
 
 The panel on the right of the map shows, from top to bottom:
 
-- The turn, the phase, and the time until the next phase. When more fights wait for their
-  round in combat, it shows the longest that it can take.
+- The turn, the phase, and the time until the next phase, with the buttons to [pause and
+  skip](#pausing-and-skipping). When more fights wait for their round in combat, it shows the longest
+  that it can take, with a `<` in front.
 - The active army's size and weight, and whether it is attached: following, [catching up or unable to
   get there](#catching-up), or detached with what it does instead. The button next to it attaches or detaches it.
 - The tile that was last clicked, and every army with someone on it: how many of them are
   there, and the health and weight of the whole army.
-- The battle stats in the combat phase, and the controls at other times.
+- The battle stats in the combat phase, and in the second main phase after skipping combat. The controls show at other times.
 - Whether a new unit can be recruited, and if not, why.
 - Buttons, which do the same as their keys. They are gray when they do nothing at the moment,
   and the active army's command has a yellow line.
@@ -108,6 +111,19 @@ picks from the tiles that it has the speed and time left to get to: first those 
 fewest others of its army, then the closest. One that can't get to any stays in formation,
 and tries again in the next main phase. As units don't leave the path, only a few fit next to an
 enemy at the end of a narrow one.
+
+### Pausing and skipping
+
+A paused phase goes on until everything in it is done, such as the moves in the main phase and all the
+fights in combat. Then it waits instead of ending, until the player resumes or skips it. What the phase allows
+still works in the meantime, such as recruiting, and the adventurer can walk and attack. In a paused main phase, units
+can use up all their tiles, however late they get their orders. A pause is for one phase only, so the next one
+runs as usual.
+
+Skipping plays the rest of the phase at once, by the same rules, and goes on to the next one: units finish their moves,
+and all the fights are fought to the end. The adventurer stands still meanwhile. It doesn't attack in the fights, as that
+takes [Space](#attacking), but enemies in them still attack it. A skirmish waits until the skipping is over.
+The rules are in `game/pause.go`.
 
 ### Attacking
 

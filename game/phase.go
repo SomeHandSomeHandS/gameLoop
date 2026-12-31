@@ -68,6 +68,8 @@ type PhaseLoop struct {
 	tick int
 	// turn is how many times the loop has been through all the phases.
 	turn int
+	// paused is whether the current phase waits at its last tick instead of ending.
+	paused bool
 }
 
 // starting reports whether this is the first tick of the current phase.
@@ -98,9 +100,29 @@ func (l *PhaseLoop) ticksLeft() int {
 	return phases[l.current].ticks - l.tick
 }
 
+// ending reports whether this is the last tick of the current phase. A paused phase has none.
+func (l *PhaseLoop) ending() bool {
+	return l.ticksLeft() == 1 && !l.paused
+}
+
+// held reports whether the current phase is over but for its last tick, and waits because it is
+// paused.
+func (l *PhaseLoop) held() bool {
+	return l.ticksLeft() == 1 && l.paused
+}
+
+// resume lets the current phase end again, but not before it has had at least ticks more.
+func (l *PhaseLoop) resume(ticks int) {
+	l.paused = false
+	l.tick = min(l.tick, max(0, phases[l.current].ticks-ticks))
+}
+
 // Update moves the loop on one tick, to the next phase once the current one has
 // had all its ticks.
 func (l *PhaseLoop) Update() {
+	if l.held() {
+		return
+	}
 	l.tick++
 	if l.tick >= phases[l.current].ticks {
 		l.current, l.tick = l.current.next(), 0

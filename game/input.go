@@ -82,6 +82,10 @@ type Orders struct {
 	// target is where on the screen the mouse cursor is, and only set while attacking.
 	target    image.Point
 	attacking bool
+
+	// togglePause pauses the current phase or resumes it, and skip goes on to the next one.
+	togglePause bool
+	skip        bool
 }
 
 // Orders returns the orders for the keys pressed in this tick.
@@ -93,6 +97,8 @@ func (i *Input) Orders() Orders {
 	o.command, o.commanding = pressedCommand(inpututil.IsKeyJustPressed)
 	o.toggleAttached = shouldToggleAttached(inpututil.IsKeyJustPressed)
 	o.goal, o.moving = rightClickedTile()
+	o.togglePause = shouldTogglePause(inpututil.IsKeyJustPressed)
+	o.skip = shouldSkipPhase(inpututil.IsKeyJustPressed)
 	if attackPressed() {
 		o.target, o.attacking = image.Pt(ebiten.CursorPosition()), true
 	}
@@ -166,6 +172,14 @@ func shouldRecruit(isPressed func(ebiten.Key) bool) bool {
 
 func shouldToggleAttached(isPressed func(ebiten.Key) bool) bool {
 	return isPressed(ebiten.KeyT)
+}
+
+func shouldTogglePause(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyP)
+}
+
+func shouldSkipPhase(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyK)
 }
 
 func shouldToggleBlocked(isPressed func(ebiten.Key) bool) bool {

@@ -257,6 +257,9 @@ func TestPanel_EverythingFits(t *testing.T) {
 			message, _ := g.canRecruitNew()
 			check("recruiting", []string{message}, recruitTop, buttonsTop)
 			check("phase", g.phaseLines(), phaseTop, barTop)
+			if left := g.phaseLines()[1]; panelLeft+len(left)*charWidth > pauseLeft {
+				t.Errorf("%q runs into the button", left)
+			}
 			check("army", g.armyLines(), armyTop, tileTop)
 			for _, army := range g.player.armies {
 				if status := army.lines(g.route)[1]; panelLeft+len(status)*charWidth > attachLeft {
@@ -279,13 +282,13 @@ func TestPanel_EverythingFits(t *testing.T) {
 func TestTimeLeft(t *testing.T) {
 	g := newTestGame(t)
 	playUntil(t, g, PhaseStandby)
-	if got, want := g.timeLeft(), "Next: Main in 3.0 s"; got != want {
+	if got, want := g.timeLeft(), "Main in 3.0 s"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	for range 90 {
 		g.playTick(Orders{})
 	}
-	if got, want := g.timeLeft(), "Next: Main in 1.5 s"; got != want {
+	if got, want := g.timeLeft(), "Main in 1.5 s"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -298,6 +301,8 @@ func TestKeys(t *testing.T) {
 		"end":        {shouldEndGame, []ebiten.Key{ebiten.KeyEscape}},
 		"next level": {shouldChangeLevel, []ebiten.Key{ebiten.KeyN}},
 		"retry":      {shouldRetry, []ebiten.Key{ebiten.KeyEnter, ebiten.KeyNumpadEnter}},
+		"pause":      {shouldTogglePause, []ebiten.Key{ebiten.KeyP}},
+		"skip":       {shouldSkipPhase, []ebiten.Key{ebiten.KeyK}},
 		"new unit":   {shouldRecruitNew, []ebiten.Key{ebiten.KeyShiftLeft, ebiten.KeyShiftRight}},
 	} {
 		for _, key := range tt.keys {
