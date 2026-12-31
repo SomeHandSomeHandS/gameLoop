@@ -440,6 +440,9 @@ separately in `game/entity.go`:
 | `large` | 1.5 |
 | `very large` | 2.75 |
 
+Walkers use `adventurer_sprite_sheet_v1.1.png`. The Dummies have their own straw training dummy in
+`dummy_sprite_sheet_v1.0.png`, so that enemies and units are easy to tell apart.
+
 Every sheet needs the same layout as `adventurer_sprite_sheet_v1.1.png`: 32 by 32
 frames facing right, in these rows. The game doesn't start if a sheet is too small for them.
 
