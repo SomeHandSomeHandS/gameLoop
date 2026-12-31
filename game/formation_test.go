@@ -18,7 +18,7 @@ func TestArrange_Triangle(t *testing.T) {
 	c := NewCrowd(testLevel(nil).board, adventurerOn(farAway), units)
 	arrangeFully(c)
 
-	for i, want := range []offset{{0, rowBack}, {-6, rowFront}, {6, rowFront}} {
+	for i, want := range []offset{{0, rowTop}, {-6, rowBottom}, {6, rowBottom}} {
 		if units[i].shift != want {
 			t.Errorf("unit %d is at %v, want %v", i, units[i].shift, want)
 		}
@@ -56,7 +56,7 @@ func TestArrange_NobodyOnTopOfAnother(t *testing.T) {
 					// show at least their head.
 					dx, dy := math.Abs(a.shift.x-b.shift.x), math.Abs(a.shift.y-b.shift.y)
 					width := standingWidth * min(a.Size.scale(), b.Size.scale())
-					if dx < spacing*width && dy < rowFront-rowBack {
+					if dx < spacing*width && dy < rowBottom-rowTop {
 						t.Errorf("%v: %v at %v is on top of %v at %v", next, a.Size, a.shift, b.Size, b.shift)
 					}
 				}
@@ -67,6 +67,46 @@ func TestArrange_NobodyOnTopOfAnother(t *testing.T) {
 	try(nil, SizeVerySmall, 0)
 	if groups < 10 {
 		t.Fatalf("only tried %d groups", groups)
+	}
+}
+
+func TestArrange_PositionOneIsInFront(t *testing.T) {
+	tile := image.Pt(5, 5)
+	g := skirmishGame(t, 10, image.Pt(9, 9), image.Pt(9, 9), image.Pt(9, 9))
+	units := unitsOn(tile, SizeMedium, SizeMedium, SizeMedium)
+	g.player.x, g.player.y = unitPosition(image.Pt(1, 1))
+	for _, u := range units {
+		g.addUnit(u)
+	}
+	army := giveArmy(g.player, CommandStop, units...)
+	for turn := range 4 {
+		arrangeFully(g.crowd)
+		first := army.units[0]
+		for _, u := range army.units[1:] {
+			if u.shift.y <= first.shift.y {
+				t.Errorf("turn %d: position 1 is at %v, not above %v", turn, first.shift, u.shift)
+			}
+		}
+		for _, e := range g.enemies[1:] {
+			if e.shift.y >= g.enemies[0].shift.y {
+				t.Errorf("enemy in position 1 is at %v, not below %v", g.enemies[0].shift, e.shift)
+			}
+		}
+		g.player.Rotate(1)
+		g.player.rotateArmies()
+	}
+
+	// So is the first of two, and of each of two armies on one tile.
+	giveArmy(g.player, CommandStop, units[2])
+	army.units = []*Unit{units[0], units[1]}
+	arrangeFully(g.crowd)
+	if units[0].shift.y >= units[1].shift.y || units[2].shift.y != units[0].shift.y {
+		t.Errorf("two armies are at %v, %v and %v", units[0].shift, units[1].shift, units[2].shift)
+	}
+	units[2].from, units[2].to = farAway, farAway
+	arrangeFully(g.crowd)
+	if units[0].shift.y >= units[1].shift.y {
+		t.Errorf("the first of two is at %v, not above %v", units[0].shift, units[1].shift)
 	}
 }
 

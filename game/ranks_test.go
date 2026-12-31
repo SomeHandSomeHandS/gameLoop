@@ -105,7 +105,7 @@ func TestFight_OnlyThoseNextToTheEnemyTakePart(t *testing.T) {
 		e.Strength = 7
 	}
 	fightNow(a, units, enemies)
-	// It has position 3, so of the two in the fight it hits the second.
+	// It has position 2 in its army, as the adventurer isn't in the fight, so it hits the second.
 	if got := hurts(enemies); !slices.Equal(got, []int{0, 10, 0}) {
 		t.Errorf("enemies lost %v, want 10 for the second", got)
 	}
@@ -133,6 +133,33 @@ func TestAdventurer_RanksMoveUp(t *testing.T) {
 	check(&a.Entity, &units[0].Entity, &units[1].Entity, &units[2].Entity)
 	a.removeUnits(func(u *Unit) bool { return u == units[1] })
 	check(&a.Entity, &units[0].Entity, &units[2].Entity)
+}
+
+// Side by side with the enemies, the units match their positions one by one.
+func TestFight_AdventurerTakesPositionOneOnlyInTheFight(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		hero  image.Point
+		hurt  []int
+		spent int
+	}{
+		{"away", image.Pt(1, 1), []int{7, 7, 7}, 0},
+		{"next to them", image.Pt(6, 4), []int{7, 7, 0}, 7},
+	} {
+		a := adventurerOn(tt.hero)
+		a.Entity.Stats = fighter(1, 0).Stats
+		a.Health = 100
+		units := armyOn(10, standingColumn(5, 5, 3)...)
+		giveArmy(a, CommandFollowBehind, units...)
+		enemies := testEnemies(100, standingColumn(6, 5, 3)...)
+		for _, e := range enemies {
+			e.Strength = 7
+		}
+		fightNow(a, units, enemies)
+		if got := hurts(units); !slices.Equal(got, tt.hurt) || a.hurt != tt.spent {
+			t.Errorf("%s: units lost %v and the adventurer %d, want %v and %d", tt.name, got, a.hurt, tt.hurt, tt.spent)
+		}
+	}
 }
 
 func TestEnemyArmies(t *testing.T) {

@@ -31,6 +31,8 @@ go run ./cmd
 | R | Nothing | Units on the map within 4 tiles join the army, in the standby phase |
 | Right click | Nothing | Send the active [army](#adventurers-and-armies) to that tile, in any phase |
 | T | Nothing | Attach the active army to the adventurer, or detach it, in any phase |
+| Q | Nothing | [Rotate](#positions) the active army to the left, in any phase |
+| E | Nothing | Rotate the active army to the right |
 | 1 | Nothing | Active army follows behind the adventurer; the commands on 1 to 4 work in any phase |
 | 2 | Nothing | Active army follows in front of the adventurer |
 | 3 | Nothing | Active army stops |
@@ -54,8 +56,10 @@ The panel on the right of the map shows, from top to bottom:
   that it can take, with a `<` in front.
 - The active army's size and weight, and whether it is attached: following, [catching up or unable to
   get there](#catching-up), or detached with what it does instead. The button next to it attaches or detaches it.
+- The active army's units by [position](#positions), with the health each has left, and the buttons to rotate them.
 - The tile that was last clicked, and every army with someone on it: how many of them are
-  there, and the health and weight of the whole army.
+  there, and the health and weight of the whole army. For an enemy army that is the only one there, also its positions.
+  With too many armies to fit, the first ones go without their health and weight.
 - The battle stats in the combat phase, and in the second main phase after skipping combat. The controls show at other times.
 - Whether a new unit can be recruited, and if not, why.
 - Buttons, which do the same as their keys. They are gray when they do nothing at the moment,
@@ -162,10 +166,9 @@ picks the next 3 from the fights that are still valid, and so on until none are 
 fight is off if nobody left in one army stands next to someone left in the other. The 3
 is `maxFights` in `game/fight.go`.
 
-Everyone in an army has a position in it, counted from 1, and it shows next to their feet
-in the adventurer's armies and in enemy armies. The adventurer is 1, followed by its units
-in the order they were recruited, also when the adventurer isn't in the fight. In a detached army the first unit is 1. Enemies go by their order in the map file. When someone
-falls, the ones behind move up after the battle.
+Everyone in an army has a [position](#positions) in it, counted from 1. In a fight that the adventurer is next to,
+it has position 1 itself, and the units of the attached army count one position further back than usual. When
+someone falls, the ones behind move up after the battle.
 
 Only those take part who have made it to a tile next to the other army by the end of the
 main phase. Everyone further back sits the fight out: they don't hit, and nobody hits them.
@@ -332,8 +335,8 @@ or a single very large one. The sizes are set in `game/entity.go`.
   nobody else can join them.
 
 An entity alone on its tile is drawn in the middle of it, and so is the adventurer once it stops walking.
-Entities on the same tile are drawn in a formation: two side by side, three in a
-triangle, and more in two rows, with the biggest at the back. This changes only how
+Entities on the same tile are drawn in a formation: two one ahead of the other, three in a
+triangle, and more in two rows, with [position 1](#positions) at the front. This changes only how
 they look, and there is no collision detection. The formations are in
 `game/formation.go`.
 
@@ -386,6 +389,17 @@ spread out on the path around that enemy army to fight it. All of this takes pla
 army's speed, whenever the order was given. The rules are in `game/adventurer.go`, `game/army.go` and `game/move.go`.
 
 An army's weight is that of all its units together, without the adventurer.
+
+### Positions
+
+Everyone in an army has a position, counted from 1, which shows next to them in the adventurer's armies and in
+enemy armies. Position 1 is at the front of the tile: up the screen in friendly armies, and down in enemy ones. Units start out in the
+order they were recruited, and enemies in the order of the map file. Positions decide who attacks whom in [combat](#combat).
+
+Q and E, or the buttons in the panel, rotate the units of the active army. In an army of three, a turn to the right is
+clockwise: the unit in position 2 comes to the front, 3 moves to 2, and 1 goes to 3. A turn to the left is the other way around, so
+3 comes to the front. This works at once in every phase but combat, where fights go by the positions at their start. There the button gets a
+yellow line, and the units rotate when the phase is over.
 
 ### Formation
 

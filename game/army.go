@@ -54,9 +54,11 @@ type Army struct {
 	leader *Adventurer
 	// number tells the adventurer's armies apart, counted from 1.
 	number int
-	// units are in the order they were recruited, which is also their order in
-	// line, starting next to the adventurer.
-	units   []*Unit
+	// units are in the order of their positions, so the first one is at the front. New ones
+	// join at the end, and Adventurer.Rotate changes who is where.
+	units []*Unit
+	// turns is how many places the units still have to rotate to the right, or to the left if it is negative.
+	turns   int
 	command Command
 	// goal is where CommandMove sends the army.
 	goal image.Point
@@ -96,6 +98,36 @@ func (a *Army) lines(route *Route) []string {
 		size += " (full)"
 	}
 	return []string{fmt.Sprintf("%s: %s, weight %.2f", a.name(), size, a.weight()), status}
+}
+
+// rosterLines is how many units the panel has room for.
+const rosterLines = 3
+
+// roster lists the units with their positions in the panel, and their health.
+func (a *Army) roster() []string {
+	var lines []string
+	for i, u := range a.units {
+		if left := len(a.units) - i; i == rosterLines-1 && left > 1 {
+			return append(lines, fmt.Sprintf("+%d more", left))
+		}
+		line := fmt.Sprintf("%d %.7s %d/%d", i+1, u.Name, u.healthLeft(), u.Health)
+		if i == 0 {
+			line += " front"
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+// rotate has the units change places by as many turns as were ordered. In a triangle with position 1 at
+// the top, a turn to the right is clockwise: the unit in position 1 goes to 3, and 2 comes to the front.
+func (a *Army) rotate() {
+	if n := len(a.units); n > 1 {
+		first := ((a.turns % n) + n) % n
+		// The plan still has the old slice.
+		a.units = slices.Concat(a.units[first:], a.units[:first])
+	}
+	a.turns = 0
 }
 
 // weight returns what all the units weigh together, without the adventurer.
