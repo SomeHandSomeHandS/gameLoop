@@ -19,7 +19,7 @@ const attackOnce AttackSpeed = 100
 
 func init() {
 	info := attackSpeeds[attackOnce]
-	info.name, info.attacks = "once", 1
+	info.name, info.every = "once", combatSteps
 	attackSpeeds[attackOnce] = info
 }
 

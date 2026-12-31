@@ -72,7 +72,7 @@ func TestScene_AttackThenReact(t *testing.T) {
 }
 
 func TestScene_EveryAttackInStep(t *testing.T) {
-	// The adventurer attacks four times and the enemy once. The second attack is blocked.
+	// The adventurer attacks nine times and the enemy once. The second attack is blocked.
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(10, 1).Stats
 	a.Health, a.AttackSpeed = 100, AttackNormal
@@ -97,12 +97,13 @@ func TestScene_EveryAttackInStep(t *testing.T) {
 		// Whether each one attacks, and then whether they flinch.
 		{[2]bool{true, true}, [2]bool{true, true}},
 		{[2]bool{true, false}, [2]bool{false, false}},
-		{[2]bool{true, false}, [2]bool{false, true}},
-		{[2]bool{true, false}, [2]bool{false, true}},
+	}
+	for len(want) < AttackNormal.attacks() {
+		want = append(want, struct{ adventurer, enemy [2]bool }{[2]bool{true, false}, [2]bool{false, true}})
 	}
 	for i, w := range want {
 		var got struct{ adventurer, enemy [2]bool }
-		for tick := range combatSteps / AttackNormal.attacks() * stepTicks {
+		for tick := range AttackNormal.pause() {
 			playTick()
 			for e, seen := range map[*Entity]*[2]bool{&a.Entity: &got.adventurer, &enemy.Entity: &got.enemy} {
 				if tick < attackTicks {
@@ -156,16 +157,13 @@ func TestScene_FitsInCombat(t *testing.T) {
 			t.Errorf("an attack takes %d ticks and another %d", attack.ticks(), attackTicks)
 		}
 	}
-	for speed, info := range attackSpeeds {
-		if combatSteps%info.attacks != 0 {
-			t.Errorf("%d attacks don't fit evenly in %d steps", info.attacks, combatSteps)
-		}
-		between := combatSteps / info.attacks * stepTicks
+	for speed := range attackSpeeds {
+		between := speed.pause()
 		if attackTicks+hurtAnimation.ticks() > between {
 			t.Errorf("%v: attacking and flinching takes longer than the %d ticks between attacks", speed, between)
 		}
 		// The scene starts on the second tick.
-		last := combatSteps*stepTicks - between
+		last := (speed.attacks() - 1) * between
 		if ticks := 1 + last + attackTicks + fallAnimation.ticks(); ticks > phases[PhaseCombat].ticks {
 			t.Errorf("%v: the longest battle takes %d ticks, but combat has %d", speed, ticks, phases[PhaseCombat].ticks)
 		}
