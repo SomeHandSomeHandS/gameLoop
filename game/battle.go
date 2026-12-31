@@ -13,6 +13,8 @@ type battle struct {
 	waiting, round, fought []*fight
 	// rounds is how many times a group of fights ran at once.
 	rounds int
+	// skipped is whether the player skipped the rest of it, so that the stats were hardly shown.
+	skipped bool
 
 	// army is the adventurer with all its armies, and unrecruited is all the other units.
 	army, unrecruited side

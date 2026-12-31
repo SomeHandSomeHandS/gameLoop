@@ -263,10 +263,11 @@ func TestArmyKeys(t *testing.T) {
 		if b.labelNow != nil {
 			g := &Game{player: adventurerOn(image.Pt(1, 1))}
 			for range 2 {
-				if label := b.labelNow(g); len(label) > len(b.label) || !strings.HasPrefix(label, "T ") {
+				if label := b.labelNow(g); len(label)*charWidth > b.area.Dx() || !strings.HasPrefix(label, b.label[:2]) {
 					t.Errorf("label %q doesn't fit", label)
 				}
 				giveArmy(g.player, CommandFollowBehind, NewUnit(testEntity, image.Pt(1, 1)))
+				g.phases.paused = true
 			}
 		}
 	}

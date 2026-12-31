@@ -39,6 +39,8 @@ type Game struct {
 
 	// phases runs only while playing, and starts over on every map.
 	phases PhaseLoop
+	// skipping is whether the rest of the phase is being played at once.
+	skipping bool
 	// battle is set up at the end of the main phase and fought in the combat phase. It
 	// is nil if there was no enemy.
 	battle *battle
@@ -235,7 +237,8 @@ func (g *Game) toggleBlocked(tile image.Point) {
 	}
 }
 
-func (g *Game) Update() error {
+// animate advances everyone's animation by one tick.
+func (g *Game) animate() {
 	g.player.Animate()
 	for _, u := range g.units {
 		u.Animate()
@@ -243,6 +246,10 @@ func (g *Game) Update() error {
 	for _, e := range g.enemies {
 		e.Animate()
 	}
+}
+
+func (g *Game) Update() error {
+	g.animate()
 
 	switch g.mode {
 	case ModeTitle:
@@ -281,9 +288,21 @@ func (g *Game) Update() error {
 	return nil
 }
 
-// playTick plays one tick of the current phase. Orders that the phase doesn't
-// allow are ignored.
+// playTick plays one tick of the current phase, or all that is left of it if the player skips it.
 func (g *Game) playTick(o Orders) {
+	if o.togglePause {
+		g.togglePause()
+	}
+	if o.skip {
+		g.skipPhase(o)
+	} else {
+		g.playPhaseTick(o)
+	}
+}
+
+// playPhaseTick plays one tick of the current phase. Orders that the phase doesn't
+// allow are ignored.
+func (g *Game) playPhaseTick(o Orders) {
 	if g.waveDue() {
 		g.sendWave()
 	}
@@ -309,19 +328,17 @@ func (g *Game) playTick(o Orders) {
 	if o.newUnit {
 		g.recruitNew()
 	}
-	if g.phases.current == PhaseMain {
-		if g.phases.ticksLeft() == 1 {
-			g.battle = nil
-			if enemies := standing(g.enemies); len(enemies) > 0 {
-				g.battle = newBattle(g.phases.number(), g.roll, g.player, g.units, enemies)
-			}
+	if g.phases.current == PhaseMain && g.phases.ending() {
+		g.battle = nil
+		if enemies := standing(g.enemies); len(enemies) > 0 {
+			g.battle = newBattle(g.phases.number(), g.roll, g.player, g.units, enemies)
 		}
 	}
 	if g.phases.current == PhaseStandby {
 		if o.recruit {
 			g.player.Recruit(g.units)
 		}
-		if g.phases.ticksLeft() == 1 {
+		if g.phases.ending() {
 			for _, u := range g.units {
 				u.waiting = false
 			}
@@ -354,7 +371,10 @@ func (g *Game) fight(o Orders) {
 		g.order(o.target)
 	}
 	strikes := g.playerStrike()
-	strikes = append(strikes, g.fightBack()...)
+	if !g.skipping {
+		// A skirmish isn't part of the phase, and the player can't defend while skipping.
+		strikes = append(strikes, g.fightBack()...)
+	}
 	if step, ok := g.phases.step(); ok && b != nil {
 		strikes = append(strikes, b.play(step)...)
 	}
@@ -418,10 +438,12 @@ func (g *Game) move() {
 			}
 		}
 	}
-	for _, u := range g.units {
-		// It can't start on more tiles than there is time for.
-		inTime := math.Floor(float64(g.phases.ticksLeft()) * u.pace() / tileSize)
-		u.tilesLeft = min(u.tilesLeft, inTime)
+	if !g.phases.paused {
+		for _, u := range g.units {
+			// It can't start on more tiles than there is time for.
+			inTime := math.Floor(float64(g.phases.ticksLeft()) * u.pace() / tileSize)
+			u.tilesLeft = min(u.tilesLeft, inTime)
+		}
 	}
 
 	g.player.LeadArmies(g.route)
