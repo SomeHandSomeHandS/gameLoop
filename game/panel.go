@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"slices"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -17,17 +18,17 @@ const panelWidth = 240
 const (
 	// charWidth is the width of a character that DebugPrint draws.
 	charWidth  = 6
-	panelLine  = 12
+	panelLine  = 11
 	panelLeft  = boardWidth + 5
 	panelChars = (panelWidth - 10) / charWidth
 
 	// These are the tops of the parts of the panel.
 	phaseTop   = 0
-	barTop     = 29
-	armyTop    = 34
-	tileTop    = 62
-	battleTop  = 122
-	recruitTop = 194
+	barTop     = 27
+	armyTop    = 31
+	tileTop    = 87
+	battleTop  = 131
+	recruitTop = 197
 	buttonsTop = 211
 
 	buttonHeight = 13
@@ -36,7 +37,12 @@ const (
 	// The button to attach or detach the active army is to the right of the army's second line.
 	attachWidth = 62
 	attachLeft  = screenWidth - 5 - attachWidth
-	attachTop   = armyTop + panelLine + 1
+	attachTop   = armyTop + panelLine
+
+	// The buttons to rotate it are below that, to the right of its units.
+	rotateWidth = 88
+	rotateLeft  = screenWidth - 5 - rotateWidth
+	rotateTop   = attachTop + buttonHeight + buttonGap
 
 	// The buttons to pause and skip the phase are to the right of the phase's second line.
 	skipWidth  = 42
@@ -112,6 +118,18 @@ func newButtons() []button {
 		press:   func(_ *Game, o *Orders) { o.toggleAttached = true },
 		enabled: func(g *Game) bool { return g.player.active != nil },
 	}
+	rotate := func(label string, turns, row int) button {
+		top := rotateTop + row*(buttonHeight+buttonGap)
+		return button{
+			label:   label,
+			area:    image.Rect(rotateLeft, top, rotateLeft+rotateWidth, top+buttonHeight),
+			press:   func(_ *Game, o *Orders) { o.rotate += turns },
+			enabled: func(g *Game) bool { return g.player.active != nil && len(g.player.active.units) > 1 },
+			// It waits for the end of combat.
+			chosen: func(g *Game) bool { return g.player.active != nil && g.player.active.turns*turns > 0 },
+		}
+	}
+	left, right := rotate("Q Rotate left", -1, 0), rotate("E Rotate right", 1, 1)
 	pause := button{
 		label: "P Pause",
 		labelNow: func(g *Game) string {
@@ -131,7 +149,7 @@ func newButtons() []button {
 		press:   func(_ *Game, o *Orders) { o.skip = true },
 		enabled: func(*Game) bool { return true },
 	}
-	return append(append(buttonRow(buttonsTop, top), attach, pause, skip), buttonRow(buttonsTop+buttonHeight+buttonGap, bottom)...)
+	return append(append(buttonRow(buttonsTop, top), attach, left, right, pause, skip), buttonRow(buttonsTop+buttonHeight+buttonGap, bottom)...)
 }
 
 // buttonRow places buttons next to each other, as wide as the panel together. The space that
@@ -189,12 +207,12 @@ func (g *Game) selectArmy(tile image.Point) {
 	g.player.active = here[i]
 }
 
-// armyLines tells about the active army.
+// armyLines tells about the active army, and lists its units with their positions.
 func (g *Game) armyLines() []string {
 	if g.player.active == nil {
 		return []string{"Army: none"}
 	}
-	return g.player.active.lines(g.route)
+	return append(g.player.active.lines(g.route), g.player.active.roster()...)
 }
 
 // drawPanel shows the phase, the active army, the selected tile, the battle stats and the buttons.
@@ -334,21 +352,39 @@ func (g *Game) selectedLines() []string {
 		if e := army[0].occupant.(*Enemy); e.boss {
 			name = e.Name
 		}
-		lines = append(lines, armyLines(name, army, p)...)
+		about := armyLines(name, army, p)
+		if len(about) > 0 && len(army) > 1 && len(lines) == 1 {
+			about = append(about, positionsLine(army))
+		}
+		lines = append(lines, about...)
 	}
 	if len(lines) == 1 {
 		lines = append(lines, "Nobody is here")
 	}
 	const most = (battleTop - tileTop) / panelLine
-	if len(lines) > most {
-		// Leave out the second line of each army, to have room for more of them.
-		short := lines[:1]
-		for i := 1; i < len(lines) && len(short) < most; i += 2 {
-			short = append(short, lines[i])
+	for len(lines) > most {
+		// Leave out the details of the first armies, to have room for more of them. The attached
+		// one is the first.
+		i := slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, "  ") })
+		if i < 0 {
+			return lines[:most]
 		}
-		return short
+		lines = slices.Delete(lines, i, i+1)
 	}
 	return lines
+}
+
+// positionsLine lists everyone in an army with their positions and the health they have left. It is cut off
+// where the panel ends.
+func positionsLine(army []ranked) string {
+	line := " "
+	for _, m := range army {
+		if m.standing() {
+			line += fmt.Sprintf(" %d %s %d ", m.position, m.entity().Name, m.entity().healthLeft())
+		}
+	}
+	line = strings.TrimRight(line, " ")
+	return line[:min(len(line), panelChars)]
 }
 
 // armyLines sums up an army for a tile that someone in it stands on. It is empty if nobody does.

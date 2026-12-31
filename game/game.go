@@ -329,6 +329,10 @@ func (g *Game) playPhaseTick(o Orders) {
 	if o.moving {
 		g.player.Move(o.goal)
 	}
+	g.player.Rotate(o.rotate)
+	if g.phases.current != PhaseCombat {
+		g.player.rotateArmies()
+	}
 	if g.phases.current == PhaseMain {
 		g.move()
 	} else {
@@ -499,9 +503,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		}
 	}
 
-	drawPositions(screen, g.player.ranks())
-	for _, army := range g.player.detachedRanks() {
-		drawPositions(screen, army)
+	for _, army := range g.player.armies {
+		drawPositions(screen, rank(army.units))
 	}
 	for _, army := range enemyArmies(g.enemies) {
 		drawPositions(screen, army)
@@ -546,15 +549,22 @@ func drawHealthBar(screen *ebiten.Image, e *Entity, c color.Color) {
 	vector.FillRect(screen, left, top, full, height, c, false)
 }
 
-// drawPositions shows everyone's position in an army of more than one, next to their
-// feet.
+// drawPositions shows everyone's position in an army of more than one next to them. It is on the
+// outside of their formation, and higher up for those at the top of it, so that nobody covers another's.
 func drawPositions(screen *ebiten.Image, army []ranked) {
 	if len(army) < 2 {
 		return
 	}
 	for _, r := range army {
 		x, y := r.entity().drawnFeet()
-		ebitenutil.DebugPrintAt(screen, fmt.Sprint(r.position), int(x)+4, int(y)-12)
+		left, top := int(x)+4, int(y)-12
+		if r.entity().shift.x < 0 {
+			left = int(x) - 4 - charWidth
+		}
+		if r.entity().shift.y < 0 {
+			top -= 9
+		}
+		ebitenutil.DebugPrintAt(screen, fmt.Sprint(r.position), left, top)
 	}
 }
 

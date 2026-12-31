@@ -75,6 +75,10 @@ type Orders struct {
 	// toggleAttached attaches the active army to the adventurer, or detaches it.
 	toggleAttached bool
 
+	// rotate turns the units of the active army one place to the right with 1, and to the left
+	// with -1.
+	rotate int
+
 	// goal is the tile to send the active army to, and only set while moving.
 	goal   image.Point
 	moving bool
@@ -96,6 +100,7 @@ func (i *Input) Orders() Orders {
 	o.newUnit = shouldRecruitNew(inpututil.IsKeyJustPressed)
 	o.command, o.commanding = pressedCommand(inpututil.IsKeyJustPressed)
 	o.toggleAttached = shouldToggleAttached(inpututil.IsKeyJustPressed)
+	o.rotate = pressedRotation(inpututil.IsKeyJustPressed)
 	o.goal, o.moving = rightClickedTile()
 	o.togglePause = shouldTogglePause(inpututil.IsKeyJustPressed)
 	o.skip = shouldSkipPhase(inpututil.IsKeyJustPressed)
@@ -172,6 +177,18 @@ func shouldRecruit(isPressed func(ebiten.Key) bool) bool {
 
 func shouldToggleAttached(isPressed func(ebiten.Key) bool) bool {
 	return isPressed(ebiten.KeyT)
+}
+
+// pressedRotation returns 1 to rotate the army to the right, -1 to the left, and 0 for neither.
+func pressedRotation(isPressed func(ebiten.Key) bool) int {
+	turns := 0
+	if isPressed(ebiten.KeyQ) {
+		turns--
+	}
+	if isPressed(ebiten.KeyE) {
+		turns++
+	}
+	return turns
 }
 
 func shouldTogglePause(isPressed func(ebiten.Key) bool) bool {

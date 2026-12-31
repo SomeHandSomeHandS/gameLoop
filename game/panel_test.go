@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"slices"
 	"strings"
 	"testing"
 
@@ -209,6 +210,34 @@ func TestButtons_DoWhatTheirKeysDo(t *testing.T) {
 	}
 }
 
+func TestRotate(t *testing.T) {
+	g := followGame(t, CommandStop, image.Pt(9, 12), image.Pt(7, 12), image.Pt(7, 12), image.Pt(7, 12))
+	army := g.player.active
+	a, b, c := army.units[0], army.units[1], army.units[2]
+	check := func(when string, want ...*Unit) {
+		t.Helper()
+		if !slices.Equal(army.units, want) {
+			t.Errorf("%s: wrong positions", when)
+		}
+	}
+	press(t, g, "E")
+	check("right", b, c, a)
+	press(t, g, "Q")
+	press(t, g, "Q")
+	check("left twice", c, a, b)
+
+	a.Name, a.Health, a.hurt = "Second", 50, 20
+	if roster := army.roster(); !strings.HasSuffix(roster[0], "front") || roster[1] != "2 Second 30/50" || len(roster) != 3 {
+		t.Errorf("got roster %q", roster)
+	}
+
+	playUntil(t, g, PhaseCombat)
+	press(t, g, "E")
+	check("in combat", c, a, b)
+	playUntil(t, g, PhaseEnd)
+	check("after combat", a, b, c)
+}
+
 func TestPanel_EverythingFits(t *testing.T) {
 	for i, b := range buttons {
 		if !b.area.In(image.Rect(boardWidth, 0, screenWidth, screenHeight)) {
@@ -265,6 +294,11 @@ func TestPanel_EverythingFits(t *testing.T) {
 				if status := army.lines(g.route)[1]; panelLeft+len(status)*charWidth > attachLeft {
 					t.Errorf("%q runs into the button", status)
 				}
+				for _, line := range army.roster() {
+					if panelLeft+len(line)*charWidth > rotateLeft {
+						t.Errorf("%q runs into the button", line)
+					}
+				}
 			}
 			check("tile", g.selectedLines(), tileTop, battleTop)
 			if b := g.liveBattle(); b != nil {
@@ -308,7 +342,7 @@ func TestKeys(t *testing.T) {
 				t.Errorf("%s: %v doesn't work", name, key)
 			}
 		}
-		if tt.pressed(func(k ebiten.Key) bool { return k == ebiten.KeySpace || k == ebiten.KeyE }) {
+		if tt.pressed(func(k ebiten.Key) bool { return k == ebiten.KeySpace || k == ebiten.KeyE || k == ebiten.KeyQ }) {
 			t.Errorf("%s: Space or E works too", name)
 		}
 	}

@@ -77,6 +77,14 @@ func withoutLeader(units []*Unit) []*Unit {
 // in their own.
 func (b *battle) findFights(s *side, army []ranked, foes [][]ranked) {
 	for _, foe := range foes {
+		army := army
+		if a, ok := army[0].occupant.(*Adventurer); ok && !slices.ContainsFunc(foe, func(e ranked) bool { return facing(army[0], e) }) {
+			// Without the adventurer in the fight, its units have the positions of their army.
+			army = nil
+			if attached := a.attached(); attached != nil {
+				army = rank(attached.units)
+			}
+		}
 		f := &fight{side: s, foeSide: b.foeSide(foe[0].occupant.(*Enemy))}
 		for _, m := range army {
 			if slices.ContainsFunc(foe, func(e ranked) bool { return facing(m, e) }) {

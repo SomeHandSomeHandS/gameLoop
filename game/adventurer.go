@@ -130,6 +130,23 @@ func (a *Adventurer) ToggleAttached() {
 	}
 }
 
+// Rotate has the units of the active army change places, one to the right or, with -1, to the
+// left. In the combat phase they do so once it is over, as fights go by the positions at their start.
+func (a *Adventurer) Rotate(turns int) {
+	if a.active != nil {
+		a.active.turns += turns
+	}
+}
+
+// rotateArmies carries out the orders to rotate.
+func (a *Adventurer) rotateArmies() {
+	for _, army := range a.armies {
+		if army.turns != 0 {
+			army.rotate()
+		}
+	}
+}
+
 // removeUnits takes units out of the adventurer's armies, and disbands those left empty.
 func (a *Adventurer) removeUnits(remove func(*Unit) bool) {
 	for _, army := range a.armies {

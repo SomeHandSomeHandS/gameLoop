@@ -24,9 +24,9 @@ func rank[T occupant](members []T) []ranked {
 	return ranks
 }
 
-// ranks returns the adventurer with the army attached to it, if any. The adventurer has
-// position 1, and the units follow in the order they were recruited. When someone falls, the
-// ones behind move up.
+// ranks returns the adventurer with the army attached to it, if any, for a fight that the
+// adventurer is in. The adventurer has position 1 there, so the units count one position further back
+// than they have in their army. When someone falls, the ones behind move up.
 func (a *Adventurer) ranks() []ranked {
 	members := []occupant{a}
 	if army := a.attached(); army != nil {
@@ -37,7 +37,7 @@ func (a *Adventurer) ranks() []ranked {
 	return rank(members)
 }
 
-// detachedRanks returns the adventurer's other armies, whose first unit has position 1.
+// detachedRanks returns the adventurer's other armies, whose units have the positions of their army.
 func (a *Adventurer) detachedRanks() [][]ranked {
 	var ranks [][]ranked
 	for _, army := range a.armies {
