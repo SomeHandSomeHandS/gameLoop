@@ -241,11 +241,11 @@ to a tile, and nobody can walk onto their tile. The adventurer and units get a b
 ### The boss
 
 The Red Knight, who is very large, guards the door on the simple and house maps. He is an enemy like the
-others, but holds two tiles side by side. Units heading for an end point that an enemy
+others, and stands alone on one tile. Units heading for an end point that an enemy
 holds go to the path tiles next to that enemy instead, and fight from there.
 
 An army of three medium enemies waits on the tile in front of him. On the simple map they block the
-only way to him. On the house map, units can get to the tile beside them, which is next to him too.
+only way to him. On the house map, units can get to the tiles beside him and beside them, and hit him from both.
 
 On the house map, while he stands, a new wave of units sets off every few turns: one from each start
 point that has room, up to the [friendly cap](#friendly-cap). Once he is defeated the waves stop, and the units go on to the
@@ -299,7 +299,7 @@ These two put the [boss](#the-boss) on a map:
 
 | Field | Meaning |
 | --- | --- |
-| `boss` | The left one of the two sprite path tiles that he stands on |
+| `boss` | The sprite path tile that he stands on |
 | `waveTurns` | A new wave comes every this many turns, a turn being all six phases. With 0 or without it, only the first units come |
 
 Positions count from 0 at the top left. To change the route from code while a
@@ -422,7 +422,7 @@ the names are set in `game/entity.go`.
 | `armor`, `defense`, `strength`, `attack` | 0 or more |
 | `attackSpeed` | `slow`, `normal` or `fast`; see [Combat](#combat) |
 | `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second. An army needs more than its adventurer to get in front of it |
-| `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.5 or 2 times the art's size |
+| `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.125 or 1.25 times the art's size, so that everyone fits on one tile |
 | `weight` | Optional, more than 0. Without it, the entity gets the base weight for its size |
 
 `size` also sets how much of a tile the entity takes up; see [Full tiles](#full-tiles).

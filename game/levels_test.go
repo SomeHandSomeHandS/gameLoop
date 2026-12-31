@@ -118,8 +118,8 @@ func TestSimpleLevel_OnePathToTheGuardedDoor(t *testing.T) {
 		t.Errorf("tile above the end point is %q, want house", above.Name)
 	}
 
-	// Below the doorstep, the path is one tile wide.
-	for y := door.Y + 1; y < mapHeight; y++ {
+	// The path is one tile wide, also at the door.
+	for y := door.Y; y < mapHeight; y++ {
 		for x := range mapWidth {
 			if got, want := level.board.SpritePath(image.Pt(x, y)), x == door.X; got != want {
 				t.Errorf("sprite path at (%d,%d) is %v, want %v", x, y, got, want)

@@ -205,10 +205,8 @@ func TestShippedLevels_EnemiesFollowTheTileRules(t *testing.T) {
 		level := g.levels.current
 		on := map[image.Point]int{}
 		for _, e := range g.enemies {
-			for _, p := range standingTiles(e) {
-				if !level.board.SpritePath(p) {
-					t.Errorf("%s: %s at %v is off the path", level.Name, e.Name, p)
-				}
+			if !level.board.SpritePath(e.on) {
+				t.Errorf("%s: %s at %v is off the path", level.Name, e.Name, e.on)
 			}
 			if !e.boss {
 				on[e.on]++

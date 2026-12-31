@@ -129,9 +129,7 @@ func (e *Entity) fullTiles(standingOnly bool) [tilesPerLayer]bool {
 	}
 	for _, m := range e.crowd.members {
 		if enemy, ok := m.(*Enemy); ok {
-			for _, p := range enemy.occupied() {
-				full[tileIndex(p)] = true
-			}
+			full[tileIndex(enemy.on)] = true
 		}
 	}
 	return full

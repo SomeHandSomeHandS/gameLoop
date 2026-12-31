@@ -162,9 +162,7 @@ func (a *Army) passable(route *Route) *Route {
 	})
 	if a.leader.crowd != nil {
 		for _, e := range a.leader.crowd.enemies() {
-			for _, p := range e.occupied() {
-				full[tileIndex(p)] = true
-			}
+			full[tileIndex(e.on)] = true
 		}
 	}
 	return route.avoiding(full)

@@ -369,7 +369,7 @@ func armyLines(name string, army []ranked, tile image.Point) []string {
 		if u, ok := m.occupant.(*Unit); ok && u.waiting {
 			waiting++
 		}
-		if slices.Contains(standingTiles(m), tile) {
+		if m.standsOn() == tile {
 			here++
 		}
 	}

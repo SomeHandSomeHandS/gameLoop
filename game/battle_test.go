@@ -19,7 +19,7 @@ func TestFight_BattleStats(t *testing.T) {
 	far.x, far.y = unitPosition(far.to)
 	member.hurt = 20
 
-	boss := NewBoss(testEntity, image.Pt(5, 6))
+	boss := NewBoss(testEntity, image.Pt(6, 6))
 	boss.Name, boss.Health = "Red Knight", 50
 	other := testEnemies(30, image.Pt(0, 0))[0]
 	_, b := fightNow(a, []*Unit{member, far, loner}, []*Enemy{boss, other})

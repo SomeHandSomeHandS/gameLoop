@@ -273,10 +273,8 @@ func TestPanel_EverythingFits(t *testing.T) {
 		}
 		g.start = nil
 	}
-	for _, p := range g.boss.occupied() {
-		g.selected = &p
-		check("boss", g.selectedLines(), tileTop, battleTop)
-	}
+	g.selected = &g.boss.on
+	check("boss", g.selectedLines(), tileTop, battleTop)
 }
 
 func TestTimeLeft(t *testing.T) {
