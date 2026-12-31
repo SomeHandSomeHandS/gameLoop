@@ -34,15 +34,24 @@ func TestBoss_StandsInFrontOfTheDoor(t *testing.T) {
 	}
 }
 
-func TestSizes_FitOnOneTile(t *testing.T) {
-	// headWidth is how wide the widest head on the sprite sheets is. Only the hands and
-	// weapons stick out further.
-	const headWidth = 12
-	for size, info := range sizes {
-		e := Entity{Stats: Stats{Size: size}}
-		if headWidth*info.scale > tileSize || e.markWidth() > tileSize {
-			t.Errorf("%v is wider than a tile", size)
+func TestDrawScale_DoesNotChangeTheSpaceTakenUp(t *testing.T) {
+	tile := image.Pt(5, 5)
+	big := testEntity
+	big.drawScale = 3
+	u := NewUnit(big, tile)
+	c := NewCrowd(testLevel(nil).board, adventurerOn(farAway), []*Unit{u})
+	used := c.used(nil, false)
+	for i, got := range used {
+		want := 0.0
+		if tileAt(i) == tile {
+			want = big.Size.space()
 		}
+		if got != want {
+			t.Errorf("takes up %v on %v, want %v", got, tileAt(i), want)
+		}
+	}
+	if u.scale() != 3 || u.markWidth() > tileSize {
+		t.Errorf("drawn at %v with a line %v wide, want 3 and at most a tile", u.scale(), u.markWidth())
 	}
 }
 

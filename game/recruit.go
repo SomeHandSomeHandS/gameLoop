@@ -86,6 +86,8 @@ func (g *Game) drawSelected(screen *ebiten.Image) {
 
 // outlineTile draws a line around a tile, inside it by some pixels.
 func outlineTile(screen *ebiten.Image, p image.Point, inside float32, c color.Color) {
+	// A line is drawn half to each side, so this is through the middle of the pixels.
+	inside += 0.5
 	x, y := float32(p.X*tileSize)+inside, float32(p.Y*tileSize)+inside
 	vector.StrokeRect(screen, x, y, tileSize-2*inside, tileSize-2*inside, 1, c, false)
 }

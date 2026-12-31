@@ -110,6 +110,20 @@ func TestLoadEntities_Weight(t *testing.T) {
 	}
 }
 
+func TestLoadEntities_DrawScale(t *testing.T) {
+	entities, err := loadEntities(writeEntities(t,
+		entityJSON(playerAdventurer, "a.png", validStats),
+		entityJSON(startUnit, "a.png", validStats+`, "drawScale": 0.8`),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hero, unit := entities.adventurers[playerAdventurer], entities.units[startUnit]
+	if hero.scale() != SizeVeryLarge.scale() || unit.scale() != 0.8 {
+		t.Errorf("got %v and %v, want the size's %v and 0.8", hero.scale(), unit.scale(), SizeVeryLarge.scale())
+	}
+}
+
 func TestLoadEntities_Invalid(t *testing.T) {
 	hero := entityJSON(playerAdventurer, "a.png", validStats)
 	unit := func(old, new string) string {
@@ -127,6 +141,7 @@ func TestLoadEntities_Invalid(t *testing.T) {
 		"no attack speed":      {hero, unit(`"attackSpeed": "fast", `, "")},
 		"misspelled stat":      {hero, unit("armor", "armour")},
 		"no health":            {hero, unit(`"health": 7`, `"health": 0`)},
+		"no draw scale":        {hero, entityJSON(startUnit, "a.png", validStats+`, "drawScale": 0`)},
 		"no speed":             {hero, unit("1.25", "0")},
 		"negative stat":        {hero, unit(`"attack": 4`, `"attack": -4`)},
 		"no weight":            {hero, unit(`"attack": 4`, `"attack": 4, "weight": 0`)},

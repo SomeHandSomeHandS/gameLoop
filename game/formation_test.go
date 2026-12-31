@@ -94,6 +94,34 @@ func TestArrange_AdventurerStepsAsideOnlyWhenStanding(t *testing.T) {
 	}
 }
 
+func TestArrange_AdventurerAloneStandsInTheMiddle(t *testing.T) {
+	tile := image.Pt(5, 5)
+	a := adventurerOn(tile)
+	middleX, middleY := a.feet()
+	a.x, a.y = a.x+7, a.y-3
+	arrangeFully(NewCrowd(testLevel(nil).board, a, nil))
+	if x, y := a.drawnFeet(); x != middleX || y != middleY {
+		t.Errorf("drawn at %v, %v, want %v, %v", x, y, middleX, middleY)
+	}
+}
+
+func TestStartLevel_EveryoneIsInPlace(t *testing.T) {
+	g := newBossGame(t)
+	before := map[*Entity]offset{}
+	for _, m := range g.crowd.members {
+		before[m.entity()] = m.entity().shift
+	}
+	g.crowd.arrange()
+	for e, shift := range before {
+		if e.shift != shift {
+			t.Errorf("%s still moves from %v to %v", e.Name, shift, e.shift)
+		}
+	}
+	if !g.levels.current.board.SpritePath(g.player.tile()) {
+		t.Errorf("adventurer starts off the path at %v", g.player.tile())
+	}
+}
+
 func TestArrange_SlidesWithoutJumping(t *testing.T) {
 	units := unitsOn(image.Pt(5, 5), SizeMedium, SizeMedium)
 	c := NewCrowd(testLevel(nil).board, adventurerOn(farAway), units)

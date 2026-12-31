@@ -59,6 +59,9 @@ type Game struct {
 	mode          Mode
 	gameOverCount int
 
+	// glowTick counts the ticks for the glow around occupied tiles.
+	glowTick int
+
 	keys []ebiten.Key
 }
 
@@ -71,9 +74,9 @@ const (
 	screenWidth  = boardWidth + panelWidth
 	screenHeight = boardHeight
 
-	// The adventurer starts on the path below the house.
-	playerStartX = 114
-	playerStartY = 120
+	// The adventurer starts in the middle of a path tile below the house.
+	playerStartX = 7*tileSize + unitOffsetX
+	playerStartY = 9*tileSize + unitOffsetY
 )
 
 const (
@@ -169,6 +172,7 @@ func (g *Game) startLevel() {
 		g.enemies = append(g.enemies, g.boss)
 	}
 	g.crowd.addEnemies(g.enemies)
+	g.crowd.settle()
 	g.aimRoute()
 }
 
@@ -245,6 +249,7 @@ func (g *Game) toggleBlocked(tile image.Point) {
 
 // animate advances everyone's animation by one tick.
 func (g *Game) animate() {
+	g.glowTick++
 	g.player.Animate()
 	for _, u := range g.units {
 		u.Animate()
@@ -462,6 +467,8 @@ func (g *Game) move() {
 
 func (g *Game) Draw(screen *ebiten.Image) {
 	g.levels.current.board.Draw(screen)
+	// Behind everything else on the map.
+	g.drawOccupied(screen)
 	g.drawBlockedTiles(screen)
 	g.drawStarts(screen)
 	g.drawSelected(screen)
@@ -522,7 +529,7 @@ func (e *Entity) healthBarTop() float64 {
 	// plume is how far a helmet's plume can stick out above the body.
 	const plume = 3
 	_, y := e.drawnFeet()
-	return y - (bodyUp+plume)*e.Size.scale() - healthBarHeight - 1
+	return y - (bodyUp+plume)*e.scale() - healthBarHeight - 1
 }
 
 // drawHealthBar shows over an entity's head how much of its health is left, if any.
@@ -531,7 +538,7 @@ func drawHealthBar(screen *ebiten.Image, e *Entity, c color.Color) {
 		return
 	}
 	const height = healthBarHeight
-	width := float32(min(16*e.Size.scale(), tileSize))
+	width := float32(min(16*e.scale(), tileSize))
 	x, _ := e.drawnFeet()
 	left, top := float32(x)-width/2, float32(e.healthBarTop())
 	full := width * float32(e.shownHealth()) / float32(e.Health)
@@ -553,7 +560,7 @@ func drawPositions(screen *ebiten.Image, army []ranked) {
 
 // markWidth is how wide the line under an entity is, which is never wider than its tile.
 func (e *Entity) markWidth() float32 {
-	return float32(min(14*e.Size.scale(), tileSize))
+	return float32(min(14*e.scale(), tileSize))
 }
 
 // drawMark underlines an entity, to show whose side it is on.

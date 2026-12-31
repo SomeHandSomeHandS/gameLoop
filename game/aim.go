@@ -30,7 +30,7 @@ func canAttack(a *Adventurer, foe ranked) bool {
 // body returns where the entity's body is drawn when it stands, without the weapon.
 func (e *Entity) body() image.Rectangle {
 	x, y := e.drawnFeet()
-	scale := e.Size.scale()
+	scale := e.scale()
 	return image.Rect(int(x-bodyLeft*scale), int(y-bodyUp*scale), int(x+bodyRight*scale), int(y))
 }
 
