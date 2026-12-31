@@ -120,6 +120,12 @@ func NewGame() (*Game, error) {
 		return nil, err
 	}
 
+	for _, level := range append([]*Level{g.levels.current}, g.levels.next...) {
+		if err := level.checkRoom(g.entities.enemies[levelEnemy], g.entities.enemies[levelBoss]); err != nil {
+			return nil, fmt.Errorf("invalid level %q: %w", level.Name, err)
+		}
+	}
+
 	g.player = NewAdventurer(g.entities.adventurers[playerAdventurer], playerStartX, playerStartY)
 	g.startLevel()
 

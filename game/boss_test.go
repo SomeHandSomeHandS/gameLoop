@@ -59,8 +59,9 @@ func TestBoss_HasGuardsInFront(t *testing.T) {
 		}
 	}
 
-	// Units go for the guards first, and for the boss once they have fallen.
-	if want := []image.Point{{X: 7, Y: 7}, {X: 8, Y: 7}}; !slices.Equal(g.route.ends, want) {
+	// Units go to the free tile next to the guards and the boss, and also to the guards' tile once
+	// they have fallen.
+	if want := []image.Point{{X: 8, Y: 6}}; !slices.Equal(g.route.ends, want) {
 		t.Errorf("units head for %v, want %v", g.route.ends, want)
 	}
 	for _, r := range armies[1] {
@@ -139,12 +140,14 @@ func TestSendWave_SkipsFullStarts(t *testing.T) {
 func TestLoadLevel_InvalidBoss(t *testing.T) {
 	layer := filledLayer(tilesPerLayer, testFloor)
 	layer[tileIndex(image.Pt(3, 3))] = testWall
+	layer[tileIndex(image.Pt(12, 11))] = testGrass
 	at := func(x, y int) *image.Point { return &image.Point{X: x, Y: y} }
 	for name, level := range map[string]Level{
 		"half off the map":     {Boss: at(mapWidth-1, 5)},
 		"half in a wall":       {Boss: at(2, 3)},
 		"half on a start":      {Boss: at(5, 0), Starts: []image.Point{{X: 6, Y: 0}}},
 		"half on an enemy":     {Boss: at(5, 5), Enemies: []image.Point{{X: 6, Y: 5}}},
+		"half on grass":        {Boss: at(11, 11)},
 		"negative wave turns":  {Boss: at(5, 5), WaveTurns: -1},
 		"waves without a boss": {WaveTurns: 2},
 	} {

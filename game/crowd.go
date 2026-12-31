@@ -118,7 +118,7 @@ func (c *Crowd) usedBy(counts func(occupant) bool) [tilesPerLayer]float64 {
 }
 
 // fullTiles reports for each tile whether e doesn't fit on it. With standingOnly
-// it counts only entities that are standing still. Nobody fits on an enemy's tile.
+// it counts only entities that are standing still. Nobody can join enemies on their tile.
 func (e *Entity) fullTiles(standingOnly bool) [tilesPerLayer]bool {
 	var full [tilesPerLayer]bool
 	if e.crowd == nil {
