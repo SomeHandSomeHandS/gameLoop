@@ -2,6 +2,8 @@ package game
 
 import (
 	"image"
+	"image/color"
+	"maps"
 	"math"
 	"testing"
 )
@@ -91,6 +93,52 @@ func TestArrange_AdventurerStepsAsideOnlyWhenStanding(t *testing.T) {
 	arrangeFully(c)
 	if a.shift != (offset{}) {
 		t.Errorf("walking adventurer is drawn %v away from where it is", a.shift)
+	}
+}
+
+func TestArrange_AdventurerAloneStandsInTheMiddle(t *testing.T) {
+	tile := image.Pt(5, 5)
+	a := adventurerOn(tile)
+	middleX, middleY := a.feet()
+	a.x, a.y = a.x+7, a.y-3
+	arrangeFully(NewCrowd(testLevel(nil).board, a, nil))
+	if x, y := a.drawnFeet(); x != middleX || y != middleY {
+		t.Errorf("drawn at %v, %v, want %v, %v", x, y, middleX, middleY)
+	}
+}
+
+func TestStartLevel_EveryoneIsInPlace(t *testing.T) {
+	g := newBossGame(t)
+	before := map[*Entity]offset{}
+	for _, m := range g.crowd.members {
+		before[m.entity()] = m.entity().shift
+	}
+	g.crowd.arrange()
+	for e, shift := range before {
+		if e.shift != shift {
+			t.Errorf("%s still moves from %v to %v", e.Name, shift, e.shift)
+		}
+	}
+	if !g.levels.current.board.SpritePath(g.player.tile()) {
+		t.Errorf("adventurer starts off the path at %v", g.player.tile())
+	}
+}
+
+func TestOccupiedColors(t *testing.T) {
+	g := newBossGame(t)
+	fallen := g.units[0]
+	fallen.hurt = fallen.Health
+	got := g.crowd.occupiedColors()
+	want := map[image.Point]color.Color{
+		g.player.tile(): friendlyTileColor,
+		g.boss.on:       enemyTileColor,
+		{X: 7, Y: 6}:    enemyTileColor,
+	}
+	for _, u := range g.units[1:] {
+		want[u.to] = friendlyTileColor
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 

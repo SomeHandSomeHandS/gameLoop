@@ -71,9 +71,9 @@ const (
 	screenWidth  = boardWidth + panelWidth
 	screenHeight = boardHeight
 
-	// The adventurer starts on the path below the house.
-	playerStartX = 114
-	playerStartY = 120
+	// The adventurer starts in the middle of a path tile below the house.
+	playerStartX = 7*tileSize + unitOffsetX
+	playerStartY = 9*tileSize + unitOffsetY
 )
 
 const (
@@ -169,6 +169,7 @@ func (g *Game) startLevel() {
 		g.enemies = append(g.enemies, g.boss)
 	}
 	g.crowd.addEnemies(g.enemies)
+	g.crowd.settle()
 	g.aimRoute()
 }
 
@@ -483,6 +484,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		}
 		m.entity().Draw(screen)
 	}
+	// Over the entities, as big ones would hide the outline of their tile.
+	g.drawOccupied(screen)
 	for _, m := range g.crowd.members {
 		e := m.entity()
 		if _, ok := m.(*Enemy); ok {
@@ -511,6 +514,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 var (
 	armyColor  = color.RGBA{R: 40, G: 90, B: 220, A: 255}
 	enemyColor = color.RGBA{R: 220, G: 40, B: 40, A: 255}
+	// These are see-through, so that the outlines of tiles stay faint.
+	friendlyTileColor = color.NRGBA{R: 70, G: 130, B: 255, A: 150}
+	enemyTileColor    = color.NRGBA{R: 255, G: 50, B: 50, A: 150}
 	// waitingColor is for new units that can't move yet.
 	waitingColor = color.RGBA{R: 190, G: 200, B: 220, A: 255}
 )
@@ -522,7 +528,7 @@ func (e *Entity) healthBarTop() float64 {
 	// plume is how far a helmet's plume can stick out above the body.
 	const plume = 3
 	_, y := e.drawnFeet()
-	return y - (bodyUp+plume)*e.Size.scale() - healthBarHeight - 1
+	return y - (bodyUp+plume)*e.scale() - healthBarHeight - 1
 }
 
 // drawHealthBar shows over an entity's head how much of its health is left, if any.
@@ -531,7 +537,7 @@ func drawHealthBar(screen *ebiten.Image, e *Entity, c color.Color) {
 		return
 	}
 	const height = healthBarHeight
-	width := float32(min(16*e.Size.scale(), tileSize))
+	width := float32(min(16*e.scale(), tileSize))
 	x, _ := e.drawnFeet()
 	left, top := float32(x)-width/2, float32(e.healthBarTop())
 	full := width * float32(e.shownHealth()) / float32(e.Health)
@@ -553,7 +559,7 @@ func drawPositions(screen *ebiten.Image, army []ranked) {
 
 // markWidth is how wide the line under an entity is, which is never wider than its tile.
 func (e *Entity) markWidth() float32 {
-	return float32(min(14*e.Size.scale(), tileSize))
+	return float32(min(14*e.scale(), tileSize))
 }
 
 // drawMark underlines an entity, to show whose side it is on.
@@ -569,6 +575,30 @@ func drawActiveMark(screen *ebiten.Image, e *Entity) {
 	width := e.markWidth() + 2
 	x, y := e.drawnFeet()
 	vector.FillRect(screen, float32(x)-width/2, float32(y)-2, width, 5, activeColor, false)
+}
+
+// occupiedColors returns the color to outline each tile with that someone stands on or is
+// walking to. Those who have fallen don't count.
+func (c *Crowd) occupiedColors() map[image.Point]color.Color {
+	colors := map[image.Point]color.Color{}
+	for _, m := range c.members {
+		if m.entity().shownHealth() <= 0 {
+			continue
+		}
+		if _, ok := m.(*Enemy); ok {
+			colors[m.standsOn()] = enemyTileColor
+		} else {
+			colors[m.standsOn()] = friendlyTileColor
+		}
+	}
+	return colors
+}
+
+// drawOccupied outlines the tiles that have someone on them, to show whose they are.
+func (g *Game) drawOccupied(screen *ebiten.Image) {
+	for p, c := range g.crowd.occupiedColors() {
+		outlineTile(screen, p, 0, c)
+	}
 }
 
 // drawGoal outlines the tile that the active army was sent to.

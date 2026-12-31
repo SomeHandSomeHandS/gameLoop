@@ -38,8 +38,8 @@ const (
 // sizes gives each Size its name in the entities file, how much its art is
 // scaled when drawn, how much of a tile's capacity it takes up, how much it weighs
 // unless the file says otherwise, and how much it counts toward friendlyCap. Keep
-// space to multiples of 0.25, which add up without rounding errors. A scale over 1.25
-// makes the body too wide for one tile.
+// space to multiples of 0.25, which add up without rounding errors. The scale is only for
+// looks: everyone stands on one tile, however big they are drawn.
 var sizes = map[Size]struct {
 	name   string
 	scale  float64
@@ -50,8 +50,8 @@ var sizes = map[Size]struct {
 	SizeVerySmall: {"very small", 0.5, 0.5, 0.5, 1},
 	SizeSmall:     {"small", 0.75, 0.75, 0.75, 1},
 	SizeMedium:    {"medium", 1, 1, 1, 2},
-	SizeLarge:     {"large", 1.125, 1.5, 1.5, 2},
-	SizeVeryLarge: {"very large", 1.25, 2.75, 2.75, 5},
+	SizeLarge:     {"large", 1.5, 1.5, 1.5, 2},
+	SizeVeryLarge: {"very large", 2, 2.75, 2.75, 5},
 }
 
 func (s Size) String() string {
@@ -72,6 +72,8 @@ func (s *Size) UnmarshalText(text []byte) error {
 	return fmt.Errorf("unknown size %q", text)
 }
 
+// scale is how much the art of an entity of this size is scaled, unless it has its own
+// drawScale.
 func (s Size) scale() float64 {
 	return sizes[s].scale
 }
@@ -169,6 +171,9 @@ type Entity struct {
 
 	sprites *Sprites
 
+	// drawScale is how much its art is scaled, or 0 to go by its size.
+	drawScale float64
+
 	// hurt is how much of its health it has lost.
 	hurt int
 	// down is how many ticks ago it lost the last of its health.
@@ -216,6 +221,15 @@ func (e Entity) placedAt(x, y float64) Entity {
 	e.anim, e.tick = idleAnimation, 0
 	e.scene = scene{}
 	return e
+}
+
+// scale returns how much the entity's art is scaled when drawn. It has nothing to do with the
+// space it takes up.
+func (e *Entity) scale() float64 {
+	if e.drawScale > 0 {
+		return e.drawScale
+	}
+	return e.Size.scale()
 }
 
 // healthLeft returns the health that the entity still has.
@@ -278,7 +292,7 @@ func (e *Entity) Draw(screen *ebiten.Image) {
 		op.GeoM.Scale(-1, 1)
 		op.GeoM.Translate(bodyWidth, 0)
 	}
-	scale := e.Size.scale()
+	scale := e.scale()
 	op.GeoM.Translate(-bodyWidth/2, -spriteSize)
 	op.GeoM.Scale(scale, scale)
 	op.GeoM.Translate(e.drawnFeet())
@@ -331,6 +345,8 @@ type entityEntry struct {
 	SpriteSheet string `json:"spriteSheet"`
 	// Weight is read here instead of into Stats, to tell a missing one from 0.
 	Weight *float64 `json:"weight"`
+	// DrawScale is how much the art is scaled, if not by the size's scale.
+	DrawScale *float64 `json:"drawScale"`
 }
 
 // buildEntities checks the entries and loads their sprite sheets from dir. The
@@ -342,6 +358,12 @@ func buildEntities(entries []entityEntry, dir string, required ...string) (map[s
 		e.Weight = e.Size.baseWeight()
 		if entry.Weight != nil {
 			e.Weight = *entry.Weight
+		}
+		if entry.DrawScale != nil {
+			if *entry.DrawScale <= 0 {
+				return nil, fmt.Errorf("%q has draw scale %v, want more than 0", e.Name, *entry.DrawScale)
+			}
+			e.drawScale = *entry.DrawScale
 		}
 		if err := e.check(); err != nil {
 			return nil, fmt.Errorf("%q %w", e.Name, err)

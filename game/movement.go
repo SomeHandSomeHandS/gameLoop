@@ -40,7 +40,7 @@ func (a *Adventurer) Walk(dir Dir, walking bool) {
 	// The frame may hang over the screen edge by its empty margin, but the body
 	// stays on screen.
 	const feetX, feetY = bodyWidth / 2, spriteSize
-	scale := a.Size.scale()
+	scale := a.scale()
 	a.x = min(max(a.x, bodyLeft*scale-feetX), boardWidth-bodyRight*scale-feetX)
 	a.y = min(max(a.y, bodyUp*scale-feetY), boardHeight-feetY)
 

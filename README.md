@@ -331,10 +331,14 @@ or a single very large one. The sizes are set in `game/entity.go`.
 - Entities that are already too many for a tile when a map starts stay there, but
   nobody else can join them.
 
+An entity alone on its tile is drawn in the middle of it, and so is the adventurer once it stops walking.
 Entities on the same tile are drawn in a formation: two side by side, three in a
 triangle, and more in two rows, with the biggest at the back. This changes only how
 they look, and there is no collision detection. The formations are in
 `game/formation.go`.
+
+Every tile that someone stands on or is walking to has a faint outline: blue for the adventurer and units, recruited or
+not, and red for enemies. It is drawn over them, so that it also shows on the tile of someone big.
 
 ### Friendly cap
 
@@ -422,7 +426,8 @@ the names are set in `game/entity.go`.
 | `armor`, `defense`, `strength`, `attack` | 0 or more |
 | `attackSpeed` | `slow`, `normal` or `fast`; see [Combat](#combat) |
 | `speed` | Screen pixels moved per tick, more than 0. There are 60 ticks a second. An army needs more than its adventurer to get in front of it |
-| `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.125 or 1.25 times the art's size, so that everyone fits on one tile |
+| `size` | `very small`, `small`, `medium`, `large` or `very large`, drawn at 0.5, 0.75, 1, 1.5 or 2 times the art's size unless `drawScale` says otherwise |
+| `drawScale` | Optional, more than 0. How many times the art's size it is drawn at. This changes only how it looks: everyone stands on one tile, however big |
 | `weight` | Optional, more than 0. Without it, the entity gets the base weight for its size |
 
 `size` also sets how much of a tile the entity takes up; see [Full tiles](#full-tiles).

@@ -27,8 +27,8 @@ type offset struct {
 	x, y float64
 }
 
-// arrange moves everyone who shares a tile one tick closer to their place in its
-// formation. It changes only where they are drawn, not where they are.
+// arrange moves everyone one tick closer to their place in the formation of their tile,
+// which is its middle for those who are alone there. It changes only where they are drawn, not where they are.
 func (c *Crowd) arrange() {
 	groups := map[image.Point][]*Entity{}
 	for _, m := range c.members {
@@ -46,8 +46,8 @@ func (c *Crowd) arrange() {
 		place := places[e]
 		if _, ok := m.(*Adventurer); ok {
 			// An adventurer can be anywhere on the tile, and is drawn exactly there
-			// while walking or alone.
-			if e.moving || len(groups[m.standsOn()]) == 1 {
+			// while walking.
+			if e.moving {
 				place = offset{}
 			} else {
 				middleX, middleY := unitPosition(m.standsOn())
@@ -60,8 +60,15 @@ func (c *Crowd) arrange() {
 	}
 }
 
+// settle puts everyone in their place at once.
+func (c *Crowd) settle() {
+	for range 2 * tileSize / slideSpeed {
+		c.arrange()
+	}
+}
+
 // formation sorts the entities on one tile and returns the place of each, from
-// the middle of the tile. Two stand side by side, three in a triangle, and more in
+// the middle of the tile. One stands in the middle, two stand side by side, three in a triangle, and more in
 // two rows. The biggest are at the back, so that they don't hide the others.
 func formation(group []*Entity) []offset {
 	slices.SortStableFunc(group, func(a, b *Entity) int {
@@ -79,7 +86,7 @@ func row(group []*Entity, y float64) []offset {
 	places := make([]offset, len(group))
 	width := 0.0
 	for i, e := range group {
-		w := standingWidth * e.Size.scale() * spacing
+		w := standingWidth * e.scale() * spacing
 		places[i] = offset{width + w/2, y}
 		width += w
 	}
