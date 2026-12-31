@@ -1,7 +1,6 @@
 package game
 
 import (
-	"image"
 	"slices"
 )
 
@@ -82,28 +81,12 @@ func armiesOf[T occupant](members []T) [][]ranked {
 // together reports whether two entities stand on the same tile or on tiles that touch,
 // at a side or a corner.
 func together(a, b occupant) bool {
-	for _, p := range standingTiles(a) {
-		for _, q := range standingTiles(b) {
-			if p == q || adjacent(p, q) {
-				return true
-			}
-		}
-	}
-	return false
+	return tilesApart(a.standsOn(), b.standsOn()) <= 1
 }
 
 // facing reports whether m stands next to enemy.
 func facing(m, enemy ranked) bool {
 	return enemy.occupant.(*Enemy).touches(m.standsOn())
-}
-
-// standingTiles returns the tiles that someone stands on, which is one unless it is a
-// boss.
-func standingTiles(m occupant) []image.Point {
-	if e, ok := m.(*Enemy); ok {
-		return []image.Point{e.on, e.beside}
-	}
-	return []image.Point{m.standsOn()}
 }
 
 // opponent returns whom someone at position hits: the one still standing at the same

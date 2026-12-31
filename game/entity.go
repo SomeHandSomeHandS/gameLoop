@@ -38,7 +38,8 @@ const (
 // sizes gives each Size its name in the entities file, how much its art is
 // scaled when drawn, how much of a tile's capacity it takes up, how much it weighs
 // unless the file says otherwise, and how much it counts toward friendlyCap. Keep
-// space to multiples of 0.25, which add up without rounding errors.
+// space to multiples of 0.25, which add up without rounding errors. A scale over 1.25
+// makes the body too wide for one tile.
 var sizes = map[Size]struct {
 	name   string
 	scale  float64
@@ -49,8 +50,8 @@ var sizes = map[Size]struct {
 	SizeVerySmall: {"very small", 0.5, 0.5, 0.5, 1},
 	SizeSmall:     {"small", 0.75, 0.75, 0.75, 1},
 	SizeMedium:    {"medium", 1, 1, 1, 2},
-	SizeLarge:     {"large", 1.5, 1.5, 1.5, 2},
-	SizeVeryLarge: {"very large", 2, 2.75, 2.75, 5},
+	SizeLarge:     {"large", 1.125, 1.5, 1.5, 2},
+	SizeVeryLarge: {"very large", 1.25, 2.75, 2.75, 5},
 }
 
 func (s Size) String() string {

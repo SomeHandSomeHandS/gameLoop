@@ -37,8 +37,7 @@ type Level struct {
 	// each enemy on it.
 	Enemies []image.Point `json:"enemies"`
 
-	// Boss is the left one of the two tiles that the boss stands on, or nil if the
-	// map has no boss.
+	// Boss is the tile that the boss stands on, or nil if the map has no boss.
 	Boss *image.Point `json:"boss"`
 	// WaveTurns is how many turns apart new units set off from the start points while
 	// the boss is standing. With 0, only the first ones do.
@@ -129,14 +128,12 @@ func (l *Level) init(set TileSet) error {
 		}
 	}
 	if l.Boss != nil {
-		left, right := bossTiles(*l.Boss)
-		for _, p := range []image.Point{left, right} {
-			if !board.SpritePath(p) {
-				return fmt.Errorf("boss at %v is not on a sprite path", p)
-			}
-			if slices.Contains(l.Starts, p) || slices.Contains(l.Enemies, p) {
-				return fmt.Errorf("boss at %v is on a start point or an enemy", p)
-			}
+		p := *l.Boss
+		if !board.SpritePath(p) {
+			return fmt.Errorf("boss at %v is not on a sprite path", p)
+		}
+		if slices.Contains(l.Starts, p) || slices.Contains(l.Enemies, p) {
+			return fmt.Errorf("boss at %v is on a start point or an enemy", p)
 		}
 	}
 	if l.WaveTurns < 0 {

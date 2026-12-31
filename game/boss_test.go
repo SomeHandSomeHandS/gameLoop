@@ -18,28 +18,42 @@ func TestBoss_StandsInFrontOfTheDoor(t *testing.T) {
 	if g.boss.Size != SizeVeryLarge {
 		t.Errorf("boss is %v, want very large", g.boss.Size)
 	}
-	// The door is in the middle of the house, above the end point.
-	if x, _ := g.boss.feet(); x != 128 {
-		t.Errorf("boss stands at x=%v, want 128", x)
-	}
-	if end := g.levels.current.Ends[0]; !g.boss.holds(end) {
+	end := g.levels.current.Ends[0]
+	if !g.boss.holds(end) {
 		t.Errorf("boss doesn't hold the end point %v", end)
 	}
-	for _, p := range g.boss.occupied() {
-		if g.player.fits(p) {
-			t.Errorf("there is room for others on the boss's tile %v", p)
+	if g.player.fits(end) {
+		t.Errorf("there is room for others on the boss's tile %v", end)
+	}
+	// He takes up only that tile, and stands in the middle of it.
+	if x, _ := g.boss.feet(); x != float64(end.X*tileSize+tileSize/2) {
+		t.Errorf("boss stands at x=%v, not in the middle of %v", x, end)
+	}
+	if beside := end.Add(dirSteps[DirRight]); g.boss.holds(beside) || !g.player.fits(beside) {
+		t.Errorf("no room beside the boss on %v", beside)
+	}
+}
+
+func TestSizes_FitOnOneTile(t *testing.T) {
+	// headWidth is how wide the widest head on the sprite sheets is. Only the hands and
+	// weapons stick out further.
+	const headWidth = 12
+	for size, info := range sizes {
+		e := Entity{Stats: Stats{Size: size}}
+		if headWidth*info.scale > tileSize || e.markWidth() > tileSize {
+			t.Errorf("%v is wider than a tile", size)
 		}
 	}
 }
 
-func TestBoss_HitFromAroundBothTiles(t *testing.T) {
+func TestBoss_HitFromAroundHisTile(t *testing.T) {
 	for x := 2; x <= 9; x++ {
 		for y := 2; y <= 8; y++ {
 			p := image.Pt(x, y)
 			boss := NewBoss(testEntity, image.Pt(5, 5))
 			boss.Health = 10
 			fightNow(adventurerOn(p), nil, []*Enemy{boss})
-			inReach := p.In(image.Rect(4, 4, 8, 7)) && !boss.holds(p)
+			inReach := p.In(image.Rect(4, 4, 7, 7)) && !boss.holds(p)
 			if got := boss.hurt > 0; got != inReach {
 				t.Errorf("hit from %v is %v, want %v", p, got, inReach)
 			}
@@ -59,16 +73,16 @@ func TestBoss_HasGuardsInFront(t *testing.T) {
 		}
 	}
 
-	// Units go to the free tile next to the guards and the boss, and also to the guards' tile once
+	// Units go to the free tiles beside the boss and beside the guards, and also to the guards' tile once
 	// they have fallen.
-	if want := []image.Point{{X: 8, Y: 6}}; !slices.Equal(g.route.ends, want) {
+	if want := []image.Point{{X: 8, Y: 5}, {X: 8, Y: 6}}; !slices.Equal(g.route.ends, want) {
 		t.Errorf("units head for %v, want %v", g.route.ends, want)
 	}
 	for _, r := range armies[1] {
 		r.entity().hurt = r.entity().Health
 	}
 	clearFallen(g)
-	if want := []image.Point{{X: 7, Y: 6}, {X: 8, Y: 6}}; !slices.Equal(g.route.ends, want) {
+	if want := []image.Point{{X: 8, Y: 5}, {X: 7, Y: 6}, {X: 8, Y: 6}}; !slices.Equal(g.route.ends, want) {
 		t.Errorf("units head for %v, want %v", g.route.ends, want)
 	}
 }
@@ -100,7 +114,7 @@ func TestBoss_WavesFightUntilHeIsDefeated(t *testing.T) {
 		}
 		playUntil(t, g, PhaseStart)
 	}
-	// Both path tiles in front of him fill up, with no jam in the queue. The others don't
+	// Two of the path tiles next to him fill up, with no jam in the queue. The others don't
 	// reach him.
 	if want := 6 * g.units[0].AttackSpeed.attacks() * (g.units[0].Strength - g.boss.Armor); most != want {
 		t.Errorf("he lost at most %d in a turn, want %d from six units", most, want)
@@ -143,11 +157,11 @@ func TestLoadLevel_InvalidBoss(t *testing.T) {
 	layer[tileIndex(image.Pt(12, 11))] = testGrass
 	at := func(x, y int) *image.Point { return &image.Point{X: x, Y: y} }
 	for name, level := range map[string]Level{
-		"half off the map":     {Boss: at(mapWidth-1, 5)},
-		"half in a wall":       {Boss: at(2, 3)},
-		"half on a start":      {Boss: at(5, 0), Starts: []image.Point{{X: 6, Y: 0}}},
-		"half on an enemy":     {Boss: at(5, 5), Enemies: []image.Point{{X: 6, Y: 5}}},
-		"half on grass":        {Boss: at(11, 11)},
+		"off the map":          {Boss: at(mapWidth, 5)},
+		"in a wall":            {Boss: at(3, 3)},
+		"on a start":           {Boss: at(6, 0), Starts: []image.Point{{X: 6, Y: 0}}},
+		"on an enemy":          {Boss: at(6, 5), Enemies: []image.Point{{X: 6, Y: 5}}},
+		"on grass":             {Boss: at(12, 11)},
 		"negative wave turns":  {Boss: at(5, 5), WaveTurns: -1},
 		"waves without a boss": {WaveTurns: 2},
 	} {

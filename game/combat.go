@@ -12,8 +12,6 @@ type Enemy struct {
 	Entity
 
 	on image.Point
-	// beside is the second tile that a Boss holds. For others it is the same as on.
-	beside image.Point
 	// boss sets a Boss apart from other enemies.
 	boss bool
 }
@@ -23,7 +21,7 @@ func NewEnemies(entity Entity, tiles []image.Point) []*Enemy {
 	enemies := make([]*Enemy, len(tiles))
 	for i, tile := range tiles {
 		x, y := unitPosition(tile)
-		enemies[i] = &Enemy{Entity: entity.placedAt(x, y), on: tile, beside: tile}
+		enemies[i] = &Enemy{Entity: entity.placedAt(x, y), on: tile}
 	}
 	return enemies
 }
@@ -43,21 +41,14 @@ func enemyArmies(enemies []*Enemy) [][]ranked {
 	return append(armies, armiesOf(others)...)
 }
 
-// NewBoss places a boss, which is wide enough to hold two tiles: the given one and
-// the one to its right. It stands in the middle of the two.
+// NewBoss places a boss on a tile.
 func NewBoss(entity Entity, tile image.Point) *Enemy {
-	left, right := bossTiles(tile)
-	x, y := unitPosition(left)
-	return &Enemy{Entity: entity.placedAt(x+tileSize/2, y), on: left, beside: right, boss: true}
-}
-
-// bossTiles returns the two tiles that a boss placed on tile holds.
-func bossTiles(tile image.Point) (left, right image.Point) {
-	return tile, tile.Add(dirSteps[DirRight])
+	x, y := unitPosition(tile)
+	return &Enemy{Entity: entity.placedAt(x, y), on: tile, boss: true}
 }
 
 func (e *Enemy) occupied() [2]image.Point {
-	return [2]image.Point{e.on, e.beside}
+	return [2]image.Point{e.on, e.on}
 }
 
 func (e *Enemy) standsOn() image.Point {
@@ -66,12 +57,12 @@ func (e *Enemy) standsOn() image.Point {
 
 // holds reports whether the enemy stands on p.
 func (e *Enemy) holds(p image.Point) bool {
-	return p == e.on || p == e.beside
+	return p == e.on
 }
 
 // touches reports whether p is next to the enemy, at a side or a corner.
 func (e *Enemy) touches(p image.Point) bool {
-	return !e.holds(p) && (adjacent(p, e.on) || adjacent(p, e.beside))
+	return adjacent(p, e.on)
 }
 
 // baseAttack and baseDefense are what every attack and every defense count for before the

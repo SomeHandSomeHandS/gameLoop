@@ -121,9 +121,8 @@ func newSignImage(art []string, fill, symbol color.Color) *ebiten.Image {
 // a sign over a medium unit there reaches.
 func (c *Crowd) anyoneAbove(p image.Point) bool {
 	return slices.ContainsFunc(c.members, func(m occupant) bool {
-		return slices.ContainsFunc(standingTiles(m), func(q image.Point) bool {
-			return q.X == p.X && q.Y < p.Y && q.Y >= p.Y-2
-		})
+		q := m.standsOn()
+		return q.X == p.X && q.Y < p.Y && q.Y >= p.Y-2
 	})
 }
 

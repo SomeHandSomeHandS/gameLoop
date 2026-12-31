@@ -531,7 +531,7 @@ func drawHealthBar(screen *ebiten.Image, e *Entity, c color.Color) {
 		return
 	}
 	const height = healthBarHeight
-	width := float32(16 * e.Size.scale())
+	width := float32(min(16*e.Size.scale(), tileSize))
 	x, _ := e.drawnFeet()
 	left, top := float32(x)-width/2, float32(e.healthBarTop())
 	full := width * float32(e.shownHealth()) / float32(e.Health)
@@ -551,17 +551,22 @@ func drawPositions(screen *ebiten.Image, army []ranked) {
 	}
 }
 
+// markWidth is how wide the line under an entity is, which is never wider than its tile.
+func (e *Entity) markWidth() float32 {
+	return float32(min(14*e.Size.scale(), tileSize))
+}
+
 // drawMark underlines an entity, to show whose side it is on.
 func drawMark(screen *ebiten.Image, e *Entity, c color.Color) {
 	const height = 3
-	width := float32(14 * e.Size.scale())
+	width := e.markWidth()
 	x, y := e.drawnFeet()
 	vector.FillRect(screen, float32(x)-width/2, float32(y)-1, width, height, c, false)
 }
 
 // drawActiveMark puts a line around the mark of a unit in the active army.
 func drawActiveMark(screen *ebiten.Image, e *Entity) {
-	width := float32(14*e.Size.scale()) + 2
+	width := e.markWidth() + 2
 	x, y := e.drawnFeet()
 	vector.FillRect(screen, float32(x)-width/2, float32(y)-2, width, 5, activeColor, false)
 }
