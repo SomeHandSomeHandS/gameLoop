@@ -7,7 +7,7 @@ import (
 )
 
 // Enemy is an entity that the adventurer and the units fight. It stands still on
-// its tile, which nobody else can enter, and hits back in every fight.
+// its tile, which only other enemies can share, and hits back in every fight.
 type Enemy struct {
 	Entity
 
@@ -18,7 +18,7 @@ type Enemy struct {
 	boss bool
 }
 
-// NewEnemies places one enemy on each tile, all of the same kind.
+// NewEnemies places one enemy for each time a tile is listed, all of the same kind.
 func NewEnemies(entity Entity, tiles []image.Point) []*Enemy {
 	enemies := make([]*Enemy, len(tiles))
 	for i, tile := range tiles {

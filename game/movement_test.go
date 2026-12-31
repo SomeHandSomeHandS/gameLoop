@@ -1,6 +1,7 @@
 package game
 
 import (
+	"image"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -91,5 +92,31 @@ func TestWalkUpAndDownKeepFacing(t *testing.T) {
 	p.Walk(DirDown, true)
 	if p.facing != DirLeft {
 		t.Fatalf("expected to keep facing left, got %v", p.facing)
+	}
+}
+
+func TestWalk_StopsAtTilesThatCannotBeCrossed(t *testing.T) {
+	wall := image.Pt(5, 5)
+	level := testLevel(nil, wall)
+	level.board.tiles[tileIndex(image.Pt(3, 5))].TileProperties = testTiles[testGrass]
+	walk := func(from image.Point, dir Dir) image.Point {
+		a := adventurerOn(from)
+		NewCrowd(level.board, a, nil)
+		for range 2 * tileSize {
+			a.Walk(dir, true)
+		}
+		return a.tile()
+	}
+	for dir, step := range dirSteps {
+		if from := wall.Sub(step); walk(from, dir) != from {
+			t.Errorf("walked from %v into the wall", from)
+		}
+	}
+	if from := image.Pt(4, 5); walk(from, DirLeft) == from {
+		t.Error("grass stopped the adventurer")
+	}
+	// A change of maps can put it inside a wall.
+	if walk(wall, DirRight) == wall {
+		t.Error("stuck in the wall")
 	}
 }

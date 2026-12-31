@@ -33,7 +33,8 @@ type Level struct {
 	Starts []image.Point `json:"starts"`
 	Ends   []image.Point `json:"ends"`
 
-	// Enemies are the tiles that enemies stand on, one each.
+	// Enemies are the sprite path tiles that enemies stand on. A tile is listed once for
+	// each enemy on it.
 	Enemies []image.Point `json:"enemies"`
 
 	// Boss is the left one of the two tiles that the boss stands on, or nil if the
@@ -119,19 +120,19 @@ func (l *Level) init(set TileSet) error {
 			return fmt.Errorf("start or end point %v is not on a sprite path", p)
 		}
 	}
-	for i, p := range l.Enemies {
-		if !board.Traversable(p) {
-			return fmt.Errorf("enemy at %v is not on a traversable tile", p)
+	for _, p := range l.Enemies {
+		if !board.SpritePath(p) {
+			return fmt.Errorf("enemy at %v is not on a sprite path", p)
 		}
-		if slices.Contains(l.Starts, p) || slices.Contains(l.Enemies[:i], p) {
-			return fmt.Errorf("enemy at %v is on a start point or another enemy", p)
+		if slices.Contains(l.Starts, p) {
+			return fmt.Errorf("enemy at %v is on a start point", p)
 		}
 	}
 	if l.Boss != nil {
 		left, right := bossTiles(*l.Boss)
 		for _, p := range []image.Point{left, right} {
-			if !board.Traversable(p) {
-				return fmt.Errorf("boss at %v is not on a traversable tile", p)
+			if !board.SpritePath(p) {
+				return fmt.Errorf("boss at %v is not on a sprite path", p)
 			}
 			if slices.Contains(l.Starts, p) || slices.Contains(l.Enemies, p) {
 				return fmt.Errorf("boss at %v is on a start point or an enemy", p)
@@ -143,6 +144,22 @@ func (l *Level) init(set TileSet) error {
 	}
 	if l.WaveTurns > 0 && l.Boss == nil {
 		return fmt.Errorf("has waves but no boss")
+	}
+	return nil
+}
+
+// checkRoom checks that the level's enemies fit on their tiles, given what kinds they are.
+func (l *Level) checkRoom(enemy, boss Entity) error {
+	enemies := NewEnemies(enemy, l.Enemies)
+	if l.Boss != nil {
+		enemies = append(enemies, NewBoss(boss, *l.Boss))
+	}
+	crowd := &Crowd{board: l.board}
+	crowd.addEnemies(enemies)
+	for i, used := range crowd.used(nil, false) {
+		if capacity := l.board.tiles[i].Capacity; used > capacity {
+			return fmt.Errorf("enemies at %v take up %v space, but the tile has %v", tileAt(i), used, capacity)
+		}
 	}
 	return nil
 }

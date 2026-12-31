@@ -5,7 +5,7 @@ It is at an early stage: you walk an animated adventurer around a tile map of a
 house and a path, and N moves on to the next map. Army units walk by
 themselves along the dirt paths, from the map's start points to its end points,
 until the adventurer recruits and commands them.
-The adventurer has no collision yet, so it can still walk over the house.
+The adventurer can also cross the grass, but not the house or the flowers.
 
 ## Running it
 
@@ -235,8 +235,8 @@ were:
 `HP left` is what the group has left after it, out of its full health. A line is left out
 when nobody is in it. The stats are in `game/battle.go`.
 
-Enemies have a red line and a health bar. They stand still, and nobody can walk onto
-their tile. The adventurer and units get a blue health bar once they are hurt.
+Enemies have a red line and a health bar. They stand still on the path, three
+to a tile, and nobody can walk onto their tile. The adventurer and units get a blue health bar once they are hurt.
 
 ### The boss
 
@@ -244,8 +244,8 @@ The Red Knight, who is very large, guards the door on the simple and house maps.
 others, but holds two tiles side by side. Units heading for an end point that an enemy
 holds go to the path tiles next to that enemy instead, and fight from there.
 
-An army of three medium enemies waits in front of him. Units go for them first, as they
-are in the way.
+An army of three medium enemies waits on the tile in front of him. On the simple map they block the
+only way to him. On the house map, units can get to the tile beside them, which is next to him too.
 
 On the house map, while he stands, a new wave of units sets off every few turns: one from each start
 point that has room, up to the [friendly cap](#friendly-cap). Once he is defeated the waves stop, and the units go on to the
@@ -278,7 +278,8 @@ Where layers overlap, the top one decides, so a house on grass counts as house.
 Tile number 0 means nothing is there. In code, `Tile` on a level's board returns
 the properties of one position.
 
-The adventurer ignores `traversable`, and nothing turns grass into a path yet.
+Units and enemies keep to sprite paths. The adventurer can go anywhere that is `traversable`.
+Nothing turns grass into a path yet.
 
 ### Start and end points
 
@@ -289,14 +290,16 @@ These fields in a map file set where units walk. All of them are optional.
 | `starts` | Sprite path tiles where units set off, one each, such as `{"x": 0, "y": 3}` |
 | `ends` | Sprite path tiles where units can finish; each unit heads for the nearest one it can reach |
 
-`enemies` works the same way: it lists the traversable tiles that enemies stand on,
-one each, but not on a start point.
+`enemies` works the same way: it lists the sprite path tiles that enemies stand on, but not
+start points. List a tile once for each enemy on it. The game doesn't start if a map has
+enemies off the path, or more on a tile than [fit there](#full-tiles). The maps here have
+three medium ones on each tile.
 
 These two put the [boss](#the-boss) on a map:
 
 | Field | Meaning |
 | --- | --- |
-| `boss` | The left one of the two traversable tiles that he stands on |
+| `boss` | The left one of the two sprite path tiles that he stands on |
 | `waveTurns` | A new wave comes every this many turns, a turn being all six phases. With 0 or without it, only the first units come |
 
 Positions count from 0 at the top left. To change the route from code while a

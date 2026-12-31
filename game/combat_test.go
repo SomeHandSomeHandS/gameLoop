@@ -119,6 +119,9 @@ func TestFight_EveryUnit(t *testing.T) {
 
 func TestTurn_FightsInEveryCombatPhase(t *testing.T) {
 	g := newTestGame(t)
+	// One enemy on each of two tiles, so that the tile is free once it has fallen.
+	g.levels.current.Enemies = []image.Point{{X: 5, Y: 9}, {X: 10, Y: 8}}
+	g.startLevel()
 	e := g.enemies[0]
 	// A unit that stays there does the fighting.
 	u := g.units[0]
@@ -177,11 +180,12 @@ func TestEnemy_BlocksItsTile(t *testing.T) {
 func TestLoadLevel_InvalidEnemies(t *testing.T) {
 	layer := filledLayer(tilesPerLayer, testFloor)
 	layer[tileIndex(image.Pt(3, 3))] = testWall
+	layer[tileIndex(image.Pt(4, 4))] = testGrass
 	for name, enemies := range map[string][]image.Point{
 		"off the map":      {{X: -1, Y: 0}},
 		"in a wall":        {{X: 3, Y: 3}},
 		"on a start point": {{X: 0, Y: 0}},
-		"same tile twice":  {{X: 1, Y: 1}, {X: 1, Y: 1}},
+		"on grass":         {{X: 1, Y: 1}, {X: 4, Y: 4}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -192,5 +196,70 @@ func TestLoadLevel_InvalidEnemies(t *testing.T) {
 				t.Fatal("expected an error, got nil")
 			}
 		})
+	}
+}
+
+func TestShippedLevels_EnemiesFollowTheTileRules(t *testing.T) {
+	g := newGameOn(t, "simple layer")
+	for {
+		level := g.levels.current
+		on := map[image.Point]int{}
+		for _, e := range g.enemies {
+			for _, p := range standingTiles(e) {
+				if !level.board.SpritePath(p) {
+					t.Errorf("%s: %s at %v is off the path", level.Name, e.Name, p)
+				}
+			}
+			if !e.boss {
+				on[e.on]++
+			}
+		}
+		if len(on) == 0 {
+			t.Errorf("%s: no enemies", level.Name)
+		}
+		for p, n := range on {
+			if n != 3 {
+				t.Errorf("%s: %d enemies on %v, want 3", level.Name, n, p)
+			}
+		}
+		if len(g.levels.next) == 0 {
+			return
+		}
+		g.nextLevel()
+	}
+}
+
+func TestLevel_CheckRoom(t *testing.T) {
+	p := image.Pt(5, 5)
+	for _, tt := range []struct {
+		name    string
+		size    Size
+		enemies int
+		fits    bool
+	}{
+		{"three medium", SizeMedium, 3, true},
+		{"four medium", SizeMedium, 4, false},
+		{"two large", SizeLarge, 2, true},
+		{"three large", SizeLarge, 3, false},
+	} {
+		level := testLevel([]image.Point{{X: 9, Y: 9}})
+		for range tt.enemies {
+			level.Enemies = append(level.Enemies, p)
+		}
+		if err := level.checkRoom(sized(tt.size), sized(SizeVeryLarge)); (err == nil) != tt.fits {
+			t.Errorf("%s: got error %v, want fits %v", tt.name, err, tt.fits)
+		}
+	}
+}
+
+func TestEnemies_ShareATileInOneArmy(t *testing.T) {
+	p := image.Pt(6, 5)
+	enemies := testEnemies(1000, p, p, p)
+	army := []*Unit{NewUnit(testEntity, image.Pt(5, 5)), NewUnit(testEntity, image.Pt(5, 5)), NewUnit(testEntity, image.Pt(5, 5))}
+	a := adventurerOn(image.Pt(0, 0))
+	giveArmy(a, CommandStop, army...)
+	b := newBattle(1, highRoll, a, army, enemies)
+	if len(b.waiting) != 1 || len(b.waiting[0].members) != 3 || len(b.waiting[0].foes) != 3 {
+		t.Fatalf("got %d fights, want one of three against three", len(b.waiting))
 	}
 }

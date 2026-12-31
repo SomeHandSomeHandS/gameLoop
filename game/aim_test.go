@@ -13,12 +13,12 @@ func middleOf(m occupant) image.Point {
 }
 
 // skirmishGame returns a game with only the adventurer, on 5, 5, and enemies on these tiles.
-// The adventurer takes 10 with every attack.
+// The adventurer takes 10 with every attack. The map is open, so that it can walk anywhere.
 func skirmishGame(t *testing.T, health int, tiles ...image.Point) *Game {
 	g := newTestGame(t)
 	g.units, g.boss = nil, nil
 	g.enemies = testEnemies(health, tiles...)
-	g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
+	g.crowd = NewCrowd(testLevel(nil).board, g.player, nil)
 	g.crowd.addEnemies(g.enemies)
 	g.player.Stats = fighter(10, 0).Stats
 	g.player.Health, g.player.AttackSpeed = 1000, AttackNormal
