@@ -2,8 +2,6 @@ package game
 
 import (
 	"image"
-	"image/color"
-	"maps"
 	"math"
 	"testing"
 )
@@ -121,24 +119,6 @@ func TestStartLevel_EveryoneIsInPlace(t *testing.T) {
 	}
 	if !g.levels.current.board.SpritePath(g.player.tile()) {
 		t.Errorf("adventurer starts off the path at %v", g.player.tile())
-	}
-}
-
-func TestOccupiedColors(t *testing.T) {
-	g := newBossGame(t)
-	fallen := g.units[0]
-	fallen.hurt = fallen.Health
-	got := g.crowd.occupiedColors()
-	want := map[image.Point]color.Color{
-		g.player.tile(): friendlyTileColor,
-		g.boss.on:       enemyTileColor,
-		{X: 7, Y: 6}:    enemyTileColor,
-	}
-	for _, u := range g.units[1:] {
-		want[u.to] = friendlyTileColor
-	}
-	if !maps.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want)
 	}
 }
 

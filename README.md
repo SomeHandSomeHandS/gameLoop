@@ -337,8 +337,8 @@ triangle, and more in two rows, with the biggest at the back. This changes only 
 they look, and there is no collision detection. The formations are in
 `game/formation.go`.
 
-Every tile that someone stands on or is walking to has a faint outline: blue for the adventurer and units, recruited or
-not, and red for enemies. It is drawn over them, so that it also shows on the tile of someone big.
+Every tile that someone stands on or is walking to has a glowing outline: blue for the adventurer and units, recruited or
+not, and red for enemies. It slowly gets brighter and dimmer, and is behind everything else on the map. It is in `game/glow.go`.
 
 ### Friendly cap
 

@@ -59,6 +59,9 @@ type Game struct {
 	mode          Mode
 	gameOverCount int
 
+	// glowTick counts the ticks for the glow around occupied tiles.
+	glowTick int
+
 	keys []ebiten.Key
 }
 
@@ -246,6 +249,7 @@ func (g *Game) toggleBlocked(tile image.Point) {
 
 // animate advances everyone's animation by one tick.
 func (g *Game) animate() {
+	g.glowTick++
 	g.player.Animate()
 	for _, u := range g.units {
 		u.Animate()
@@ -463,6 +467,8 @@ func (g *Game) move() {
 
 func (g *Game) Draw(screen *ebiten.Image) {
 	g.levels.current.board.Draw(screen)
+	// Behind everything else on the map.
+	g.drawOccupied(screen)
 	g.drawBlockedTiles(screen)
 	g.drawStarts(screen)
 	g.drawSelected(screen)
@@ -484,8 +490,6 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		}
 		m.entity().Draw(screen)
 	}
-	// Over the entities, as big ones would hide the outline of their tile.
-	g.drawOccupied(screen)
 	for _, m := range g.crowd.members {
 		e := m.entity()
 		if _, ok := m.(*Enemy); ok {
@@ -514,9 +518,6 @@ func (g *Game) Draw(screen *ebiten.Image) {
 var (
 	armyColor  = color.RGBA{R: 40, G: 90, B: 220, A: 255}
 	enemyColor = color.RGBA{R: 220, G: 40, B: 40, A: 255}
-	// These are see-through, so that the outlines of tiles stay faint.
-	friendlyTileColor = color.NRGBA{R: 70, G: 130, B: 255, A: 150}
-	enemyTileColor    = color.NRGBA{R: 255, G: 50, B: 50, A: 150}
 	// waitingColor is for new units that can't move yet.
 	waitingColor = color.RGBA{R: 190, G: 200, B: 220, A: 255}
 )
@@ -575,30 +576,6 @@ func drawActiveMark(screen *ebiten.Image, e *Entity) {
 	width := e.markWidth() + 2
 	x, y := e.drawnFeet()
 	vector.FillRect(screen, float32(x)-width/2, float32(y)-2, width, 5, activeColor, false)
-}
-
-// occupiedColors returns the color to outline each tile with that someone stands on or is
-// walking to. Those who have fallen don't count.
-func (c *Crowd) occupiedColors() map[image.Point]color.Color {
-	colors := map[image.Point]color.Color{}
-	for _, m := range c.members {
-		if m.entity().shownHealth() <= 0 {
-			continue
-		}
-		if _, ok := m.(*Enemy); ok {
-			colors[m.standsOn()] = enemyTileColor
-		} else {
-			colors[m.standsOn()] = friendlyTileColor
-		}
-	}
-	return colors
-}
-
-// drawOccupied outlines the tiles that have someone on them, to show whose they are.
-func (g *Game) drawOccupied(screen *ebiten.Image) {
-	for p, c := range g.crowd.occupiedColors() {
-		outlineTile(screen, p, 0, c)
-	}
 }
 
 // drawGoal outlines the tile that the active army was sent to.
