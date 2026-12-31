@@ -41,7 +41,9 @@ type strike struct {
 	// hit is whether it got through the defense. If not, it does no damage.
 	hit bool
 	// clink is whether it hit, but the armor stopped all of the damage.
-	clink  bool
+	clink bool
+	// crit is whether it hit with the highest strength roll or above. The armor can still stop it.
+	crit   bool
 	damage int
 }
 
@@ -49,7 +51,8 @@ type strike struct {
 func (roll roller) strike(attacker, target ranked, by *side) strike {
 	s := strike{attacker: attacker, target: target, by: by}
 	if roll.hits(attacker.entity().Stats, target.entity().Stats) {
-		s.hit, s.damage = true, roll.damage(attacker.entity().Stats, target.entity().Stats)
+		s.hit = true
+		s.damage, s.crit = roll.damage(attacker.entity().Stats, target.entity().Stats)
 		s.clink = s.damage == 0
 	}
 	return s

@@ -22,6 +22,8 @@ type scene struct {
 
 	// clinkTicks is how much longer to show that the armor stopped a hit.
 	clinkTicks int
+	// critTicks is how much longer to show that a hit was a crit.
+	critTicks int
 	// swings is how many attacks the entity has shown.
 	swings int
 }
@@ -39,6 +41,8 @@ type impactCue struct {
 	damage int
 	// clink is whether the armor stopped the hit.
 	clink bool
+	// crit is whether the hit had the highest strength roll or above.
+	crit bool
 }
 
 var attackTicks = attackAnimations[0].ticks()
@@ -49,7 +53,12 @@ func addToScenes(strikes []strike) {
 	for _, s := range strikes {
 		for _, e := range []*Entity{s.attacker.entity(), s.target.entity()} {
 			if !e.scene.playing {
-				e.scene = scene{playing: true, clinkTicks: e.scene.clinkTicks, swings: e.scene.swings}
+				e.scene = scene{
+					playing:    true,
+					clinkTicks: e.scene.clinkTicks,
+					critTicks:  e.scene.critTicks,
+					swings:     e.scene.swings,
+				}
 			}
 		}
 	}
@@ -63,7 +72,7 @@ func addToScenes(strikes []strike) {
 		e.scene.swings++
 		if s.hit {
 			t := &target.scene
-			t.impacts = append(t.impacts, impactCue{at: t.tick + attackTicks, damage: s.damage, clink: s.clink})
+			t.impacts = append(t.impacts, impactCue{at: t.tick + attackTicks, damage: s.damage, clink: s.clink, crit: s.crit})
 			t.unseen += s.damage
 			t.falls = target.healthLeft() <= 0
 		}
@@ -111,6 +120,7 @@ func (s *scene) lastCue() int {
 func (e *Entity) playScene() bool {
 	s := &e.scene
 	s.clinkTicks = max(0, s.clinkTicks-1)
+	s.critTicks = max(0, s.critTicks-1)
 	if !s.playing {
 		return false
 	}
@@ -120,6 +130,9 @@ func (e *Entity) playScene() bool {
 			continue
 		}
 		s.unseen -= i.damage
+		if i.crit {
+			s.critTicks = critDuration
+		}
 		if i.clink {
 			s.clinkTicks = clinkDuration
 		} else {

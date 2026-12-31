@@ -211,7 +211,9 @@ decide this, not the damage. The 3 and the 2 are `baseAttack` and
 
 A hit then rolls for damage, which is a roll from 1 to the attacker's `strength` minus a roll
 from 0 to the target's `armor`. If nothing is left, the hit does no damage, and
-`*clink*` shows above the target for half a second. The rules are `hits` and `damage` in
+`*clink*` shows above the target for half a second. A hit whose strength roll is the highest
+possible, or above it, is a crit, and `*crit*` shows above the target for just as long. It is only a graphic: the
+damage stays the same. If the armor stops a crit, both show. The rules are `hits` and `damage` in
 `game/combat.go`. Enemies and
 units without health are gone at the end of the phase, or in a skirmish as soon as they are down. If the adventurer falls, the level stops, and Enter
 starts it over with full health. Nothing else heals anyone.
