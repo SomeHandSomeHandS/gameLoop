@@ -201,6 +201,13 @@ func TestSplitLevel_ArmiesTakeEitherSide(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := newGameOn(t, "split layer")
+			// Only those at the door are left, so that both sides are open.
+			for _, e := range g.enemies {
+				if e != g.boss && !g.boss.touches(e.on) {
+					e.hurt = e.Health
+				}
+			}
+			clearFallen(g)
 			u := g.units[0]
 			giveArmy(g.player, CommandMarch, u)
 			if tt.via != (image.Point{}) {
@@ -226,6 +233,64 @@ func TestSplitLevel_ArmiesTakeEitherSide(t *testing.T) {
 				t.Errorf("passed columns %v, want %d", passed, tt.side)
 			}
 			t.Logf("got there in turn %d", g.phases.number())
+		})
+	}
+}
+
+func TestSplitLevel_GroupsAtTheCorners(t *testing.T) {
+	g := newGameOn(t, "split layer")
+	armies := enemyArmies(g.enemies)
+	if len(armies) != 6 {
+		t.Fatalf("got %d enemy armies, want 3 bosses and 3 armies of guards", len(armies))
+	}
+	// Each boss has his guards on the tile that units come from.
+	for i, want := range []struct{ boss, guards image.Point }{
+		{image.Pt(14, 5), image.Pt(14, 6)},
+		{image.Pt(5, 12), image.Pt(5, 13)},
+		{image.Pt(23, 35), image.Pt(22, 35)},
+	} {
+		boss := armies[i][0].occupant.(*Enemy)
+		if !boss.boss || boss.Name != levelBoss || boss.on != want.boss {
+			t.Errorf("got %s on %v, want a boss on %v", boss.Name, boss.on, want.boss)
+		}
+		guards := armies[3+i]
+		if len(guards) != 3 || guards[0].standsOn() != want.guards {
+			t.Errorf("got %d guards on %v, want 3 on %v", len(guards), guards[0].standsOn(), want.guards)
+		}
+	}
+	if g.boss.on != g.levels.current.Ends[0] {
+		t.Errorf("the boss that counts for the waves is on %v, not at the door", g.boss.on)
+	}
+}
+
+func TestSplitLevel_GroupsStopBothSides(t *testing.T) {
+	for name, tt := range map[string]struct {
+		recruited bool
+		via       image.Point
+		guards    image.Point
+	}{
+		"marching":    {true, image.Point{}, image.Pt(5, 13)},
+		"sent right":  {true, image.Pt(21, 35), image.Pt(22, 35)},
+		"unrecruited": {false, image.Point{}, image.Pt(22, 35)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newGameOn(t, "split layer")
+			u := g.units[0]
+			if tt.recruited {
+				giveArmy(g.player, CommandMarch, u)
+			}
+			if tt.via != (image.Point{}) {
+				g.player.Move(tt.via)
+			}
+			for range 10 * 862 {
+				if adjacent(u.to, tt.guards) {
+					break
+				}
+				g.playTick(Orders{})
+			}
+			if !adjacent(u.to, tt.guards) {
+				t.Errorf("got to %v, not to the guards on %v", u.to, tt.guards)
+			}
 		})
 	}
 }

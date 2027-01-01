@@ -171,6 +171,8 @@ func TestLoadLevel_InvalidBoss(t *testing.T) {
 		"on a start":           {Boss: at(6, 0), Starts: []image.Point{{X: 6, Y: 0}}},
 		"on an enemy":          {Boss: at(6, 5), Enemies: []image.Point{{X: 6, Y: 5}}},
 		"on grass":             {Boss: at(12, 11)},
+		"another on grass":     {MoreBosses: []image.Point{{X: 12, Y: 11}}},
+		"on another boss":      {Boss: at(5, 5), MoreBosses: []image.Point{{X: 5, Y: 5}}},
 		"negative wave turns":  {Boss: at(5, 5), WaveTurns: -1},
 		"waves without a boss": {WaveTurns: 2},
 	} {
