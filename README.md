@@ -451,6 +451,22 @@ A sign over the last unit of the attached army, or to its left if someone stands
 
 Neither shows while every unit is in its place, or fights next to the adventurer. This is in `game/pursuit.go`.
 
+### Boots and swords
+
+Small icons below units, and in the panel, show what they are about to do:
+
+- Boots mean that they are marching: they are on their way somewhere, or will be in the next main phase.
+- A sword means that they will fight in the next combat phase, or do so in this one. Either they are next to an enemy
+  already, or their command takes them there and they have the speed and time to get next to one in the main phase.
+
+An army that will march into a fight has both. Units of one army on the same tile share their icons, which show if any of
+them marches or fights. The adventurer can have a sword too, but never boots. At the bottom of the map the icons are next to
+the units instead of below them. In the panel, those of the active army are at the end of its first line, and those of everyone friendly on
+the selected tile are at the end of the first line about them.
+
+The icons are right as long as the adventurer stays where it is and nobody gets other orders. The game finds out by playing the
+movement ahead on a copy, several times a second. This is in `game/outlook.go`.
+
 `entities.json` lists the kinds of entity, under `adventurers`, `armyUnits` and
 `enemies`. You play the adventurer named `Hero`, every start point gets the unit named
 `Walker`, every enemy is the one named `Dummy`, and the boss is the one named `Red Knight`;

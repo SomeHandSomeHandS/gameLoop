@@ -51,6 +51,10 @@ type Game struct {
 	// roll decides which attacks hit.
 	roll roller
 
+	// outlook is who is about to march and to battle, as of outlookAge ticks ago.
+	outlook    outlook
+	outlookAge int
+
 	// selected is the tile that the panel tells about, or nil.
 	selected *image.Point
 	// start is the active starting position, where new units come in, or nil.
@@ -194,6 +198,7 @@ func (g *Game) startLevel() {
 	g.crowd.addEnemies(g.enemies)
 	g.crowd.settle()
 	g.aimRoute()
+	g.outlook, g.outlookAge = g.lookAhead(), 0
 }
 
 // aimRoute sends units to the level's end points. Where an enemy holds one, they
@@ -335,6 +340,7 @@ func (g *Game) playTick(o Orders) {
 	} else {
 		g.playPhaseTick(o)
 	}
+	g.updateOutlook()
 }
 
 // playPhaseTick plays one tick of the current phase. Orders that the phase doesn't
@@ -539,6 +545,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		drawPositions(screen, army)
 	}
 
+	g.drawOutlook(screen)
 	g.drawPursuit(screen)
 	drawHitWords(screen, g.crowd.members, g.levels.current.board.pixels().X)
 	g.drawPanel(screen)
