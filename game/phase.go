@@ -34,8 +34,9 @@ var phases = [...]struct {
 }
 
 const (
-	// combatSteps is how many steps the combat phase has for attacks.
-	combatSteps = 24
+	// combatSteps is how many steps the combat phase has for attacks. It is enough for 8 at
+	// normal attack speed.
+	combatSteps = 48
 	// stepTicks is how many ticks one of them takes. The fastest entities have to be able to
 	// attack and flinch before their next attack.
 	stepTicks = 8

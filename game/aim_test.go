@@ -146,7 +146,7 @@ func TestAttack_NoFasterThanTheAttackSpeed(t *testing.T) {
 					at = append(at, tick)
 				}
 			}
-			pause := combatSteps * stepTicks / speed.attacks()
+			pause := speed.pause()
 			for i, tick := range at {
 				if tick != i*pause {
 					t.Errorf("%v: attacks in ticks %v, want %d apart", speed, at, pause)
@@ -207,7 +207,7 @@ func TestSkirmish_LastsUntilTheAdventurerLeaves(t *testing.T) {
 	for range 100 {
 		g.playTick(Orders{})
 	}
-	// The enemy attacks at its own speed, every 192 ticks.
+	// The enemy attacks at its own speed, once per combat phase.
 	if g.player.hurt != 1 || len(g.skirmishes) != 1 {
 		t.Fatalf("adventurer lost %d in %d skirmishes, want 1 in 1", g.player.hurt, len(g.skirmishes))
 	}
@@ -289,9 +289,9 @@ func TestBattle_AdventurerWalksAway(t *testing.T) {
 	for g.phases.current == PhaseCombat {
 		g.playTick(Orders{dir: DirLeft, walking: true})
 	}
-	// The other five attacks go to the unit.
-	if g.player.hurt != 1 || unit.hurt != 5 {
-		t.Errorf("adventurer lost %d and the unit %d, want 1 and 5", g.player.hurt, unit.hurt)
+	// The other 11 attacks go to the unit.
+	if g.player.hurt != 1 || unit.hurt != 11 {
+		t.Errorf("adventurer lost %d and the unit %d, want 1 and 11", g.player.hurt, unit.hurt)
 	}
 }
 

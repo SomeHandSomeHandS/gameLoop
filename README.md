@@ -90,7 +90,7 @@ starts over at turn 1 when the map changes.
 | Start | 5 | Nothing yet |
 | Standby | 180 | Have units on the map join |
 | Main | 120 | All units move, armies carry out their commands, and new ones can be [recruited](#recruiting). At the very end, the game finds the fights for combat |
-| Combat | 240 | The fights happen, and the battle stats show |
+| Combat | 432 | The fights happen, and the battle stats show |
 | Second main | 120 | New units can be recruited. Units don't move |
 | End | 5 | Nothing yet |
 
@@ -184,19 +184,19 @@ The adventurer attacks only with [Space](#attacking), but enemies next to it att
 can walk up to a fight that is going on and join it with an attack. Attacking an enemy that is in no fight
 starts a skirmish, in the combat phase too.
 
-Combat has 24 steps, and attack speed sets in which of them everyone else attacks:
+Combat has 48 steps, and attack speed sets in which of them everyone else attacks:
 
 | `attackSpeed` | Attacks | Every |
 | --- | --- | --- |
-| `slow` | 2 | 12 steps |
-| `normal` | 4 | 6 steps |
-| `fast` | 6 | 4 steps |
+| `slow` | 4 | 12 steps |
+| `normal` | 8 | 6 steps |
+| `fast` | 12 | 4 steps |
 
 Everyone attacks in the first step. Attacks in the same step land at the same time, so whoever
 falls still gets in the attack of that step, but none after it. A step takes 8 ticks, and after the
 last one there are 48 more for those who fall at the end. These are `combatSteps` and
 `stepTicks` in `game/phase.go`. With more than 3 fights, each group of 3 gets
-its own 24 steps, so the phase takes longer. Someone next to two enemy
+its own 48 steps, so the phase takes longer. Someone next to two enemy
 armies is in two fights, and their attacks take turns between those.
 
 Each attack rolls anew for both sides:

@@ -173,7 +173,7 @@ func (s side) String() string {
 
 // battleLine sets out one line of the battle stats in columns. A long name is cut off.
 func battleLine(name, hits, damage, health string) string {
-	return fmt.Sprintf("%-12.12s %5s %6s %11s", name, hits, damage, health)
+	return fmt.Sprintf("%-11.11s %7s %6s %11s", name, hits, damage, health)
 }
 
 // lines returns the battle stats to show, without the sides that nobody was on.
