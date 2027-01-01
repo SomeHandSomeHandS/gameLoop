@@ -246,7 +246,7 @@ were:
 | --- | --- |
 | `Hero's army` | The adventurer and all its armies, near the enemy or not |
 | `Unrecruited` | The units that nobody has recruited |
-| `Red Knight` | The boss |
+| `Red Knight` | The boss, or all of them together on a map with several |
 | `Enemies` | All other enemies |
 
 `Hits` is how many of the group's attacks got through the defense, out of all of them, such as
@@ -267,6 +267,9 @@ holds go to the path tiles next to that enemy instead, and fight from there.
 An army of three medium enemies waits on the tile in front of him. On the split and simple maps they block the
 only way to him. On the house map, units can get to the tiles beside him and beside them, and hit him from both.
 
+The split map has two more Red Knights, each with three guards of his own: one at the top left corner of the path and
+one at the bottom right corner. They are listed under `moreBosses` in the map file, and don't matter for the waves.
+
 On the house map, while he stands, a new wave of units sets off every few turns: one from each start
 point that has room, up to the [friendly cap](#friendly-cap). Once he is defeated the waves stop, and the units go on to the
 door. His stats are in `entities.json`, and the map file sets his place and the waves.
@@ -278,7 +281,10 @@ The maps are `levels/split.json`, `levels/simple.json`, `levels/cool.json`, `lev
 
 The split map is for testing on a bigger map, of 30 by 45 tiles. From one start point at the bottom, a
 single path splits to the left and right. Both sides go up, are equally long, and come together again 8 tiles below the house, where
-the Red Knight and his three guards are at the door. Units that march by themselves take the right side, unless it is blocked.
+the Red Knight and his three guards are at the door. The left side
+is blocked at its top corner and the right side at its bottom corner, by a Red Knight and three guards each, so there is a
+group to defeat on either way. An army that marches takes the left side, where it can get closer to the house, and
+units that nobody has recruited take the right side.
 
 The simple map is for quick testing: one start
 point at the bottom, a path one tile wide, and the Red Knight and his three guards at the

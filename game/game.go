@@ -27,9 +27,10 @@ type Game struct {
 	// units are all the army units on the map, recruited or not.
 	units []*Unit
 
-	// enemies are all the enemies left on the map, with the boss.
+	// enemies are all the enemies left on the map, with the bosses.
 	enemies []*Enemy
-	// boss is nil on a map without one.
+	// boss is the one at the level's Boss tile, which the waves depend on. It is nil on a map
+	// without one.
 	boss *Enemy
 
 	// crowd is the player, the units and the enemies together.
@@ -199,6 +200,9 @@ func (g *Game) startLevel() {
 	if tile := g.levels.current.Boss; tile != nil {
 		g.boss = NewBoss(g.entities.enemies[levelBoss], *tile)
 		g.enemies = append(g.enemies, g.boss)
+	}
+	for _, tile := range g.levels.current.MoreBosses {
+		g.enemies = append(g.enemies, NewBoss(g.entities.enemies[levelBoss], tile))
 	}
 	g.crowd.addEnemies(g.enemies)
 	g.crowd.settle()
