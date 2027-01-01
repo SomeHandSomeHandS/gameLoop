@@ -50,6 +50,8 @@ type Level struct {
 
 	// Boss is the tile that the boss stands on, or nil if the map has no boss.
 	Boss *image.Point `json:"boss"`
+	// MoreBosses are the tiles of other bosses of the same kind. They don't matter for the waves.
+	MoreBosses []image.Point `json:"moreBosses"`
 	// WaveTurns is how many turns apart new units set off from the start points while
 	// the boss is standing. With 0, only the first ones do.
 	WaveTurns int `json:"waveTurns"`
@@ -153,13 +155,13 @@ func (l *Level) init(set TileSet) error {
 			return fmt.Errorf("enemy at %v is on a start point", p)
 		}
 	}
-	if l.Boss != nil {
-		p := *l.Boss
+	bosses := l.bosses()
+	for i, p := range bosses {
 		if !board.SpritePath(p) {
 			return fmt.Errorf("boss at %v is not on a sprite path", p)
 		}
-		if slices.Contains(l.Starts, p) || slices.Contains(l.Enemies, p) {
-			return fmt.Errorf("boss at %v is on a start point or an enemy", p)
+		if slices.Contains(l.Starts, p) || slices.Contains(l.Enemies, p) || slices.Contains(bosses[:i], p) {
+			return fmt.Errorf("boss at %v is on a start point, an enemy or another boss", p)
 		}
 	}
 	if l.WaveTurns < 0 {
@@ -171,11 +173,19 @@ func (l *Level) init(set TileSet) error {
 	return nil
 }
 
+// bosses returns the tiles of all the bosses, with Boss first if there is one.
+func (l *Level) bosses() []image.Point {
+	if l.Boss == nil {
+		return l.MoreBosses
+	}
+	return append([]image.Point{*l.Boss}, l.MoreBosses...)
+}
+
 // checkRoom checks that the level's enemies fit on their tiles, given what kinds they are.
 func (l *Level) checkRoom(enemy, boss Entity) error {
 	enemies := NewEnemies(enemy, l.Enemies)
-	if l.Boss != nil {
-		enemies = append(enemies, NewBoss(boss, *l.Boss))
+	for _, p := range l.bosses() {
+		enemies = append(enemies, NewBoss(boss, p))
 	}
 	crowd := &Crowd{board: l.board}
 	crowd.addEnemies(enemies)

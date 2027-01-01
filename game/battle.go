@@ -18,7 +18,7 @@ type battle struct {
 
 	// army is the adventurer with all its armies, and unrecruited is all the other units.
 	army, unrecruited side
-	// boss and enemies are the other side: the boss, and everyone else.
+	// boss and enemies are the other side: all the bosses, and everyone else.
 	boss, enemies side
 
 	friends []ranked
