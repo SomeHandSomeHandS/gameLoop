@@ -176,6 +176,7 @@ func TestLoadLevel_InvalidBoss(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
+			level.Width, level.Height = mapWidth, mapHeight
 			level.Layers, level.Ends = [][]int{layer}, []image.Point{{X: 9, Y: 9}}
 			writeLevel(t, dir, "level.json", level)
 			if _, err := loadLevel(filepath.Join(dir, "level.json"), testTiles); err == nil {

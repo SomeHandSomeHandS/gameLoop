@@ -41,8 +41,12 @@ func (a *Adventurer) Walk(dir Dir, walking bool) {
 	// stays on screen.
 	const feetX, feetY = bodyWidth / 2, spriteSize
 	scale := a.scale()
-	a.x = min(max(a.x, bodyLeft*scale-feetX), boardWidth-bodyRight*scale-feetX)
-	a.y = min(max(a.y, bodyUp*scale-feetY), boardHeight-feetY)
+	edge := image.Pt(mapWidth, mapHeight).Mul(tileSize)
+	if a.crowd != nil {
+		edge = a.crowd.board.pixels()
+	}
+	a.x = min(max(a.x, bodyLeft*scale-feetX), float64(edge.X)-bodyRight*scale-feetX)
+	a.y = min(max(a.y, bodyUp*scale-feetY), float64(edge.Y)-feetY)
 
 	if a.tile() != tile && !a.canEnter(a.tile(), tile) {
 		a.x, a.y = x, y

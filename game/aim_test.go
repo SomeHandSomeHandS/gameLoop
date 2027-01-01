@@ -45,7 +45,7 @@ func TestAttack_HitsTheClosestEnemy(t *testing.T) {
 		"on the adventurer": {left.Add(image.Pt(tileSize, tileSize)), []int{0, 10, 0}},
 		"behind the player": {left.Add(image.Pt(tileSize, 2*tileSize)), []int{0, 10, 0}},
 		"far away":          {image.Pt(200, 200), []int{0, 0, 10}},
-		"in the panel":      {image.Pt(boardWidth+100, 220), []int{0, 0, 10}},
+		"in the panel":      {image.Pt(340, 220), []int{0, 0, 10}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := skirmishGame(t, 100, tiles...)
@@ -78,7 +78,7 @@ func TestAttack_TieGoesToTheLowerPosition(t *testing.T) {
 		enemies[2].hurt = 100
 		// The body reaches one pixel further on one side, so the middle is found by trying.
 		ties := 0
-		for x := range boardWidth {
+		for x := range 15 * tileSize {
 			cursor := image.Pt(x, middleOf(enemies[0]).Y)
 			p, q := aimAt(ranked{enemies[0], 1}, cursor), aimAt(ranked{enemies[1], 2}, cursor)
 			if p.outside != q.outside || p.middle != q.middle {

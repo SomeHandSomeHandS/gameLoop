@@ -199,7 +199,7 @@ func TestCrit_OnlyForHitsWithTheHighestStrength(t *testing.T) {
 		for tick := range phases[PhaseCombat].ticks {
 			playTick()
 			var got []*ebiten.Image
-			for _, w := range hitWords([]occupant{enemy}) {
+			for _, w := range hitWords([]occupant{enemy}, 15*tileSize) {
 				got = append(got, w.image)
 			}
 			if len(got) == 0 {
@@ -222,12 +222,12 @@ func TestHitWords_DontOverlap(t *testing.T) {
 		e.scene.clinkTicks, e.scene.critTicks = 1, 1
 		members = append(members, e)
 	}
-	words := hitWords(members)
+	words := hitWords(members, 15*tileSize)
 	if len(words) != 2*len(members) {
 		t.Errorf("got %d words, want a clink and a crit each", len(words))
 	}
 	for i, w := range words {
-		if !w.spot.In(image.Rect(0, 0, boardWidth, boardHeight)) {
+		if !w.spot.In(image.Rect(0, 0, 15*tileSize, 15*tileSize)) {
 			t.Errorf("word %d is off the screen at %v", i, w.spot)
 		}
 		for _, other := range words[:i] {

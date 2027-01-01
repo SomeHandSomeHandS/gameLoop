@@ -25,11 +25,11 @@ func testLevel(ends []image.Point, walls ...image.Point) *Level {
 		layer[tileIndex(w)] = testWall
 	}
 	layers := [][]int{layer}
-	board, err := NewBoard(layers, testTiles)
+	board, err := NewBoard(layers, image.Pt(mapWidth, mapHeight), testTiles)
 	if err != nil {
 		panic(err)
 	}
-	return &Level{Layers: layers, Ends: ends, board: board}
+	return &Level{Width: mapWidth, Height: mapHeight, Layers: layers, Ends: ends, board: board}
 }
 
 // column returns the tiles of column x from y0 to y1.
@@ -111,6 +111,8 @@ func TestToggleBlocked_OnlySpritePath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The simple map.
+	levels.setLevel()
 	g := &Game{levels: levels, route: NewRoute(levels.current)}
 
 	g.toggleBlocked(path)

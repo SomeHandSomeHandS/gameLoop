@@ -3,8 +3,12 @@ package game
 import "image"
 
 const (
-	mapWidth  = boardWidth / tileSize
-	mapHeight = boardHeight / tileSize
+	// mapWidth and mapHeight are how many tiles the largest map can have. Smaller maps use the
+	// top left part of it.
+	mapWidth  = 30
+	mapHeight = 45
+
+	tilesPerLayer = mapWidth * mapHeight
 
 	// unreachable marks a tile that has no way to any end point.
 	unreachable = -1
@@ -148,11 +152,12 @@ func (r *Route) recalculate() {
 	}
 }
 
+// onMap reports whether p is a tile of the largest map. Board.contains is for the current one.
 func onMap(p image.Point) bool {
 	return p.In(image.Rect(0, 0, mapWidth, mapHeight))
 }
 
-// tileIndex returns the position of tile p in a level layer.
+// tileIndex returns the position of tile p in the lists that have every tile of the largest map.
 func tileIndex(p image.Point) int {
 	return p.Y*mapWidth + p.X
 }

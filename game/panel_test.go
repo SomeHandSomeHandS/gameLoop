@@ -19,7 +19,7 @@ func press(t *testing.T, g *Game, key string) {
 	for _, b := range g.buttons {
 		if b.label == key || strings.HasPrefix(b.label, key+" ") {
 			var o Orders
-			g.click(b.area.Min, &o)
+			g.click(g.panelCorner().Add(b.area.Min), &o)
 			g.playTick(o)
 			return
 		}
@@ -77,7 +77,7 @@ func TestClick_ShowsTheArmyOnTheTile(t *testing.T) {
 	}
 
 	// A click in the panel leaves the tile selected.
-	g.click(image.Pt(boardWidth, 0), &Orders{})
+	g.click(g.panelCorner(), &Orders{})
 	if *g.selected != image.Pt(1, 8) {
 		t.Errorf("a click in the panel selected %v", *g.selected)
 	}
@@ -227,7 +227,7 @@ func TestQueueLine_Fits(t *testing.T) {
 		g.queue = nil
 		for range queueMax {
 			g.queueUnit(name)
-			if line := g.queueLine(); 5+len(line)*charWidth > boardWidth {
+			if line := g.queueLine(); 5+len(line)*charWidth > g.panelCorner().X {
 				t.Errorf("%q is too long", line)
 			}
 		}
@@ -304,7 +304,7 @@ func TestRotate(t *testing.T) {
 func TestPanel_EverythingFits(t *testing.T) {
 	g := newBossGame(t)
 	for i, b := range g.buttons {
-		if !b.area.In(image.Rect(boardWidth, 0, screenWidth, screenHeight)) {
+		if !b.area.In(image.Rect(0, 0, panelWidth, panelHeight)) {
 			t.Errorf("%q is at %v, outside the panel", b.label, b.area)
 		}
 		if len(b.label)*charWidth > b.area.Dx() {

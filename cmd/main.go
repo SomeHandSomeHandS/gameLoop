@@ -44,8 +44,7 @@ func main() {
 		log.Fatalf("Error loading config: %v", err)
 	}
 
-	width, height := g.Layout(0, 0)
-	ebiten.SetWindowSize(width*2, height*2)
+	g.FitWindow()
 	ebiten.SetWindowTitle("Cool game")
 	if err := ebiten.RunGame(g); err != nil {
 		log.Fatal(err)

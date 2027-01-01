@@ -190,7 +190,7 @@ func TestLoadLevel_InvalidEnemies(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			writeLevel(t, dir, "level.json", Level{
-				Layers: [][]int{layer}, Starts: []image.Point{{}}, Ends: []image.Point{{X: 9, Y: 9}}, Enemies: enemies,
+				Width: mapWidth, Height: mapHeight, Layers: [][]int{layer}, Starts: []image.Point{{}}, Ends: []image.Point{{X: 9, Y: 9}}, Enemies: enemies,
 			})
 			if _, err := loadLevel(filepath.Join(dir, "level.json"), testTiles); err == nil {
 				t.Fatal("expected an error, got nil")

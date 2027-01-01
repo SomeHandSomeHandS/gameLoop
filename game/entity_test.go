@@ -189,7 +189,7 @@ func TestWalk_EverySizeStaysOnScreen(t *testing.T) {
 		a.Size = size
 		p := NewAdventurer(a, 100, 100)
 		walk := func(dir Dir) {
-			for range 2 * boardWidth {
+			for range 2 * mapHeight * tileSize {
 				p.Walk(dir, true)
 			}
 		}
@@ -199,7 +199,7 @@ func TestWalk_EverySizeStaysOnScreen(t *testing.T) {
 			t.Errorf("%v: left side at %v", size, got)
 		}
 		walk(DirRight)
-		if got := p.x + 14 + bodyRight*info.scale; got != boardWidth {
+		if got := p.x + 14 + bodyRight*info.scale; got != mapWidth*tileSize {
 			t.Errorf("%v: right side at %v", size, got)
 		}
 		walk(DirUp)
@@ -207,7 +207,7 @@ func TestWalk_EverySizeStaysOnScreen(t *testing.T) {
 			t.Errorf("%v: top at %v", size, got)
 		}
 		walk(DirDown)
-		if got := p.y + 32; got != boardHeight {
+		if got := p.y + 32; got != mapHeight*tileSize {
 			t.Errorf("%v: feet at %v", size, got)
 		}
 	}
