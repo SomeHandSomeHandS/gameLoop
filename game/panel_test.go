@@ -93,25 +93,32 @@ func emptyGame(t *testing.T) *Game {
 	return g
 }
 
-func TestQueue_InAnyPhaseButComesInStandby(t *testing.T) {
+func TestQueue_InAnyPhaseButComesInAMainPhase(t *testing.T) {
 	g := emptyGame(t)
-	for p := PhaseStart; p <= PhaseEnd; p++ {
+	for p, want := range map[Phase]Phase{
+		PhaseStart:   PhaseMain,
+		PhaseStandby: PhaseMain,
+		PhaseMain:    PhaseMain,
+		PhaseCombat:  PhaseSecond,
+		PhaseSecond:  PhaseSecond,
+		PhaseEnd:     PhaseMain,
+	} {
 		g.startLevel()
 		g.units, g.enemies = nil, nil
 		g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
 		g.start = &g.levels.current.Starts[0]
 		playUntil(t, g, p)
-		press(t, g, "Knight")
-		press(t, g, "Walker")
-		if p != PhaseStandby {
-			if len(g.units) != 0 || !slices.Equal(g.queue, []string{"Knight", "Walker"}) {
-				t.Fatalf("%v: got %d units and queue %v, want both queued", p, len(g.units), g.queue)
-			}
-			playUntil(t, g, PhaseStandby)
+		g.queueUnit("Knight")
+		g.queueUnit("Walker")
+		for g.phases.current != want {
 			g.playTick(Orders{})
+			if len(g.units) != 0 {
+				t.Fatalf("queued in %v: came in before %v", p, want)
+			}
 		}
+		g.playTick(Orders{})
 		if len(g.units) != 2 || len(g.queue) != 0 {
-			t.Fatalf("queued in %v: got %d units and queue %v in standby, want 2 and none", p, len(g.units), g.queue)
+			t.Fatalf("queued in %v: got %d units and queue %v in %v, want 2 and none", p, len(g.units), g.queue, want)
 		}
 		if g.units[0].Name != "Knight" || g.units[1].Name != "Walker" || !slices.Equal(g.player.attached().units, g.units) {
 			t.Errorf("queued in %v: want the knight first, and both in the attached army", p)
@@ -122,22 +129,35 @@ func TestQueue_InAnyPhaseButComesInStandby(t *testing.T) {
 	}
 }
 
-func TestQueue_NewUnitsMoveOnceStandbyIsOver(t *testing.T) {
-	g := emptyGame(t)
-	press(t, g, "Knight")
-	playUntil(t, g, PhaseStandby)
-	g.playTick(Orders{})
-	u := g.units[0]
-	x, y := u.x, u.y
-	for g.phases.current == PhaseStandby {
-		if !u.waiting || u.x != x || u.y != y {
-			t.Fatal("moved, or could, in standby")
+func TestQueue_NewUnitsCantMoveUntilStandbyIsOver(t *testing.T) {
+	g := newTestGame(t)
+	for _, phase := range []Phase{PhaseMain, PhaseSecond} {
+		for _, late := range []bool{false, true} {
+			g.startLevel()
+			g.units, g.enemies = nil, nil
+			g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
+			g.start = &g.levels.current.Starts[0]
+			playUntil(t, g, phase)
+			for late && g.phases.ticksLeft() > 1 {
+				g.playTick(Orders{})
+			}
+			g.queueUnit("Knight")
+			g.playTick(Orders{})
+			if len(g.units) != 1 {
+				t.Fatalf("%v: got %d units, want 1", phase, len(g.units))
+			}
+			u, x, y := g.units[0], g.units[0].x, g.units[0].y
+			for turn := g.phases.turn; g.phases.turn == turn || g.phases.current != PhaseMain; {
+				g.playTick(Orders{})
+				if u.x != x || u.y != y || u.moving {
+					t.Fatalf("%v: moved in %v, before the next main phase", phase, g.phases.current)
+				}
+			}
+			playUntil(t, g, PhaseCombat)
+			if u.x == x && u.y == y {
+				t.Errorf("%v: still hasn't moved after the next main phase", phase)
+			}
 		}
-		g.playTick(Orders{})
-	}
-	playUntil(t, g, PhaseCombat)
-	if u.x == x && u.y == y {
-		t.Error("still hasn't moved after the main phase")
 	}
 }
 
@@ -146,15 +166,15 @@ func TestQueue_WaitsForAStart(t *testing.T) {
 	start := g.start
 	g.start = nil
 	press(t, g, "Knight")
-	playUntil(t, g, PhaseMain)
+	playUntil(t, g, PhaseCombat)
 	if len(g.units) != 0 || len(g.queue) != 1 {
 		t.Fatalf("got %d units and %d queued without a starting position, want 0 and 1", len(g.units), len(g.queue))
 	}
 	g.start = start
-	playUntil(t, g, PhaseStandby)
+	playUntil(t, g, PhaseSecond)
 	g.playTick(Orders{})
 	if len(g.units) != 1 {
-		t.Error("didn't come in the next standby phase")
+		t.Error("didn't come in the next main phase")
 	}
 }
 
@@ -167,7 +187,7 @@ func TestQueue_KeepsToTheLimits(t *testing.T) {
 	if len(g.queue) != queueMax {
 		t.Errorf("got %d in the queue, want %d", len(g.queue), queueMax)
 	}
-	playUntil(t, g, PhaseStandby)
+	playUntil(t, g, PhaseSecond)
 	g.playTick(Orders{})
 	if len(g.units) != defaultCapacity || len(g.queue) != queueMax-defaultCapacity {
 		t.Errorf("got %d units and %d still queued, want %d and the rest", len(g.units), len(g.queue), defaultCapacity)
@@ -246,6 +266,7 @@ func TestButtons_DoWhatTheirKeysDo(t *testing.T) {
 	if !army.attached() {
 		t.Error("the army wasn't attached")
 	}
+	playUntil(t, g, PhaseSecond)
 	press(t, g, "Walker")
 	if got := len(army.units); got != recruited+1 {
 		t.Errorf("army has %d units, want %d", got, recruited+1)

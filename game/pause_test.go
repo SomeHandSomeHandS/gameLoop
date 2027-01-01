@@ -73,7 +73,7 @@ func TestPause_RecruitingAndOrdersGoOn(t *testing.T) {
 		t.Errorf("unit is at %v, %v on its way to %v, want it on that tile", u.x, u.y, u.to)
 	}
 
-	playUntil(t, g, PhaseStandby)
+	playUntil(t, g, PhaseSecond)
 	g.start = &start
 	press(t, g, "P")
 	for !g.phases.held() {

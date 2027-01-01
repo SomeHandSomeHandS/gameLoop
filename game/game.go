@@ -354,7 +354,7 @@ func (g *Game) playPhaseTick(o Orders) {
 	if o.newUnit {
 		g.queueUnit(g.pick)
 	}
-	if g.phases.current == recruitPhase {
+	if g.phases.current.recruits() {
 		g.recruitQueued()
 	}
 	if g.phases.current == PhaseMain && g.phases.ending() {

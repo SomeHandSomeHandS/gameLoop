@@ -28,8 +28,10 @@ func (g *Game) startActive(tile image.Point) bool {
 	return g.start != nil && *g.start == tile
 }
 
-// recruitPhase is when the units in the queue come in. They can be queued in any phase.
-const recruitPhase = PhaseStandby
+// recruits reports whether the units in the queue come in during this phase. They can be queued in any.
+func (p Phase) recruits() bool {
+	return p == PhaseMain || p == PhaseSecond
+}
 
 // queueMax is how many units can be in the queue.
 const queueMax = 9
@@ -71,8 +73,8 @@ func (g *Game) nextRecruit() (message string, ok bool) {
 	switch {
 	case g.start == nil:
 		return "Queued: click a starting position", false
-	case g.phases.current != recruitPhase:
-		return fmt.Sprintf("Queued units come in the %v phase", recruitPhase), false
+	case !g.phases.current.recruits():
+		return "Queued units come in a main phase", false
 	case !g.crowd.canAdd(unit.Size):
 		return fmt.Sprintf("Queue waits: at the cap of %d", friendlyCap), false
 	case !unit.fits(*g.start):
@@ -83,7 +85,7 @@ func (g *Game) nextRecruit() (message string, ok bool) {
 
 // recruitQueued puts units from the queue in the adventurer's army, on the active starting
 // position, for as long as the rules allow. They keep their order, so one that has to wait holds up those
-// behind it. New units can't move until the next standby phase is over, which can be this one.
+// behind it. New units can't move until the next standby phase is over.
 func (g *Game) recruitQueued() {
 	for {
 		if _, ok := g.nextRecruit(); !ok {

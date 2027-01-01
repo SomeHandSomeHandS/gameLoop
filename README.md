@@ -80,11 +80,12 @@ Each kind of unit in `armyUnits` in `entities.json` has a button in the panel, w
 This works in any phase. Shift queues another of the last kind, which has a yellow line around its button. Up to 9 units
 can wait in the queue, and a new map empties it.
 
-The units come in during the standby phase, in the order of the queue, at the starting position that is on. They go
+The units come in during the main and second main phases, in the order of the queue, at the starting position that is on. They go
 straight into the attached army, or into a new one if none is attached. If the attached army is [full](#adventurers-and-armies), the unit waits there in another army.
 While no starting position is on, or there is no room on the
-[tile](#full-tiles) or under the [friendly cap](#friendly-cap), the queue waits. A new unit has a pale line under it, and can't
-move, until the standby phase is over. The rules are in `game/recruit.go`, where `recruitPhase` sets the phase.
+[tile](#full-tiles) or under the [friendly cap](#friendly-cap), the queue waits. A new unit can't move until the next
+standby phase is over, and has a pale line under it until then. So one that comes in during second main moves in the next main phase, and one that
+comes in during main has to wait for the main phase of the next turn. It does fight if an enemy is next to it. The rules are in `game/recruit.go`.
 
 ## Phases
 
@@ -96,10 +97,10 @@ starts over at turn 1 when the map changes.
 | Phase | Ticks | What can happen |
 | --- | --- | --- |
 | Start | 5 | Nothing yet |
-| Standby | 180 | [Queued](#recruiting) units come in, and units on the map can join |
-| Main | 120 | All units move, and armies carry out their commands. At the very end, the game finds the fights for combat |
+| Standby | 180 | Have units on the map join. New units can move from the next phase on |
+| Main | 120 | All units move, armies carry out their commands, and [queued](#recruiting) ones come in. At the very end, the game finds the fights for combat |
 | Combat | 432 | The fights happen, and the battle stats show |
-| Second main | 120 | Nothing yet. Units don't move |
+| Second main | 120 | Queued units come in. Units don't move |
 | End | 5 | Nothing yet |
 
 There are 60 ticks a second. The lengths are set one by one in `game/phase.go`. Keys
