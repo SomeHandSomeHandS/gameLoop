@@ -188,6 +188,10 @@ func playAtRandom(t *testing.T, seed uint64) {
 
 	tick := func(dir Dir, walking bool) {
 		a.Walk(dir, walking)
+		before := map[*Unit]image.Point{}
+		for _, u := range units {
+			before[u] = u.to
+		}
 		a.LeadArmies(route)
 		for _, u := range units {
 			if u.army == nil {
@@ -196,6 +200,9 @@ func playAtRandom(t *testing.T, seed uint64) {
 		}
 		checkCapacity(t, crowd)
 		for i, u := range units {
+			if u.to != before[u] && u.blocker(u.to) != nil {
+				t.Fatalf("unit %d walked onto another army's tile %v", i, u.to)
+			}
 			if !level.board.SpritePath(u.from) || !level.board.SpritePath(u.to) {
 				t.Fatalf("unit %d left the path between %v and %v", i, u.from, u.to)
 			}
@@ -242,7 +249,7 @@ func playAtRandom(t *testing.T, seed uint64) {
 	// The ends are as full as they can be: nobody next to one fits on it.
 	for _, end := range level.Ends {
 		for i, u := range units {
-			if route.To(end).stepsFrom(u.tile()) == 1 && u.fits(end) {
+			if route.To(end).stepsFrom(u.tile()) == 1 && u.canEnter(end) {
 				t.Errorf("unit %d waits next to %v, which has room", i, end)
 			}
 		}

@@ -61,8 +61,12 @@ type Game struct {
 	// start is the active starting position, where new units come in, or nil.
 	start *image.Point
 
-	// queue has the names of the units to recruit, the first one next.
-	queue []string
+	// queue has the units to recruit, the first one next.
+	queue []queued
+	// newCommand is what units that are queued from now on do once they have come in.
+	newCommand Command
+	// choosing is whether the next click on the map picks an army to swap with.
+	choosing bool
 	// pick is the unit that was last queued, which Shift queues again.
 	pick string
 	// buttons are all the buttons in the panel.
@@ -181,7 +185,8 @@ func (g *Game) startLevel() {
 	g.battle = nil
 	g.skirmishes, g.ordered = nil, nil
 	g.selected, g.start = nil, nil
-	g.queue = nil
+	g.queue, g.newCommand = nil, CommandMarch
+	g.choosing = false
 	g.player.recovery = 0
 	g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
 	g.units = nil
@@ -365,9 +370,18 @@ func (g *Game) playPhaseTick(o Orders) {
 	if o.moving {
 		g.player.Move(o.goal)
 	}
+	if o.reinforce {
+		g.player.Reinforce()
+	}
+	if o.swap {
+		g.pressSwap()
+	}
 	g.player.Rotate(o.rotate)
 	if g.phases.current != PhaseCombat {
 		g.player.rotateArmies()
+	}
+	if g.phases.current == PhaseSecond {
+		g.player.swapFronts()
 	}
 	if g.phases.current == PhaseMain {
 		g.move()
@@ -490,6 +504,11 @@ func (g *Game) move() {
 			if u.waiting {
 				u.tilesLeft = 0
 			}
+			u.resting = false
+		}
+		// Whoever was in the way may go on now.
+		for _, army := range g.player.armies {
+			army.settled, army.behind = false, nil
 		}
 	}
 	if !g.phases.paused {
@@ -500,11 +519,17 @@ func (g *Game) move() {
 		}
 	}
 
+	g.player.reinforceArmies(func(speed float64) bool {
+		return g.phases.paused || float64(g.phases.ticksLeft())*speed >= tileSize
+	})
 	g.player.LeadArmies(g.route)
 	for _, u := range g.units {
 		if u.army == nil {
 			u.Update(g.route)
 		}
+	}
+	if g.phases.ending() {
+		g.player.finishReinforcing()
 	}
 }
 

@@ -32,23 +32,26 @@ func NewAdventurer(entity Entity, x, y float64) *Adventurer {
 func (a *Adventurer) Recruit(units []*Unit) {
 	for _, u := range units {
 		if u.army == nil && a.reaches(u) {
-			a.enlist(u)
+			a.enlist(u, a.formation, CommandMarch)
 		}
 	}
 }
 
-// enlist puts a unit that isn't in an army last in the attached one. If there is none, the
-// unit starts a new army, which is attached. If the attached one has no room for it, the unit joins
-// a stopped army on its tile, or starts one.
-func (a *Adventurer) enlist(u *Unit) {
-	army := a.attached()
-	if army != nil && !army.hasRoomFor(u) {
-		army = a.stoppedArmyWith(u)
-		if army == nil {
-			army = a.newArmy(CommandStop)
+// enlist puts a unit that isn't in an army last in one with command c. With a command to follow that
+// is the attached army, or a new one if there is none. If the attached one has no room for it, the
+// unit gets the command overflow instead. For other commands see armyHere.
+func (a *Adventurer) enlist(u *Unit, c, overflow Command) {
+	var army *Army
+	if c.follows() {
+		if army = a.attached(); army != nil && !army.hasRoomFor(u) {
+			army, c = nil, overflow
 		}
-	} else if army == nil {
-		army = a.newArmy(a.formation)
+	}
+	if army == nil && !c.follows() {
+		army = a.armyHere(u, c)
+	}
+	if army == nil {
+		army = a.newArmy(c)
 	}
 	u.army = army
 	army.units = append(army.units, u)
@@ -64,12 +67,15 @@ func (a *Adventurer) newArmy(c Command) *Army {
 	return army
 }
 
-// stoppedArmyWith returns a stopped army that all stands on the unit's tile and has room for it,
-// or nil.
-func (a *Adventurer) stoppedArmyWith(u *Unit) *Army {
+// armyHere returns an army with command c that all stands on the unit's tile and has room for it, or
+// nil. Unless the army is stopped, it also has to be able to move as soon as the unit, so that nobody has to
+// wait.
+func (a *Adventurer) armyHere(u *Unit, c Command) *Army {
 	for _, army := range a.armies {
-		elsewhere := func(v *Unit) bool { return v.to != u.to }
-		if army.command == CommandStop && army.hasRoomFor(u) && !slices.ContainsFunc(army.units, elsewhere) {
+		elsewhere := func(v *Unit) bool {
+			return v.to != u.to || !v.arrived() || c != CommandStop && v.waiting != u.waiting
+		}
+		if army.command == c && army.hasRoomFor(u) && !slices.ContainsFunc(army.units, elsewhere) {
 			return army
 		}
 	}
@@ -152,6 +158,11 @@ func (a *Adventurer) removeUnits(remove func(*Unit) bool) {
 	for _, army := range a.armies {
 		army.units = slices.DeleteFunc(army.units, remove)
 	}
+	a.disbandEmpty()
+}
+
+// disbandEmpty disbands armies without units. If the active one is gone, another takes its place.
+func (a *Adventurer) disbandEmpty() {
 	a.armies = slices.DeleteFunc(a.armies, func(army *Army) bool { return len(army.units) == 0 })
 	if !slices.Contains(a.armies, a.active) {
 		a.active = a.attached()

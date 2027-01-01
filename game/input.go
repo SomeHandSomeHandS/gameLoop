@@ -79,6 +79,11 @@ type Orders struct {
 	// with -1.
 	rotate int
 
+	// reinforce has the active army take in units from armies next to it, and swap has it swap its
+	// front unit with one of them. Each also calls that off.
+	reinforce bool
+	swap      bool
+
 	// goal is the tile to send the active army to, and only set while moving.
 	goal   image.Point
 	moving bool
@@ -101,6 +106,8 @@ func (i *Input) Orders() Orders {
 	o.command, o.commanding = pressedCommand(inpututil.IsKeyJustPressed)
 	o.toggleAttached = shouldToggleAttached(inpututil.IsKeyJustPressed)
 	o.rotate = pressedRotation(inpututil.IsKeyJustPressed)
+	o.reinforce = shouldReinforce(inpututil.IsKeyJustPressed)
+	o.swap = shouldSwap(inpututil.IsKeyJustPressed)
 	o.goal, o.moving = rightClickedTile()
 	o.togglePause = shouldTogglePause(inpututil.IsKeyJustPressed)
 	o.skip = shouldSkipPhase(inpututil.IsKeyJustPressed)
@@ -177,6 +184,14 @@ func shouldRecruit(isPressed func(ebiten.Key) bool) bool {
 
 func shouldToggleAttached(isPressed func(ebiten.Key) bool) bool {
 	return isPressed(ebiten.KeyT)
+}
+
+func shouldReinforce(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyF)
+}
+
+func shouldSwap(isPressed func(ebiten.Key) bool) bool {
+	return isPressed(ebiten.KeyG)
 }
 
 // pressedRotation returns 1 to rotate the army to the right, -1 to the left, and 0 for neither.

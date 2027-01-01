@@ -124,7 +124,7 @@ func TestTurn_TilesDependOnSpeed(t *testing.T) {
 	g := newTestGame(t)
 	// Three units walk along the bottom path; two are in the army, and the slow
 	// one holds the other back.
-	loner := NewUnit(testEntity, image.Pt(0, 12))
+	loner := NewUnit(testEntity, image.Pt(4, 12))
 	slow, fast := NewUnit(testEntity, image.Pt(1, 12)), NewUnit(testEntity, image.Pt(2, 12))
 	loner.Speed, slow.Speed, fast.Speed = 2, 1, 2
 	g.units = []*Unit{loner, slow, fast}
@@ -145,7 +145,7 @@ func TestTurn_TilesDependOnSpeed(t *testing.T) {
 				t.Errorf("turn %d: unit at x=%v, want %v", turn, u.x, want)
 			}
 		}
-		checkOn(loner, 4*turn)
+		checkOn(loner, 4+4*turn)
 		checkOn(slow, 1+2*turn)
 		// It waited for the slow one, and they go on together.
 		checkOn(fast, 1+2*turn)

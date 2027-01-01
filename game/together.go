@@ -70,6 +70,7 @@ func (a *Army) ways(units []*Unit, places map[*Unit]image.Point, path *Route) ma
 // with the next longest way go, to make room. It reports whether nobody can go on,
 // not even in the next main phase.
 func (a *Army) setOff(units []*Unit, ways map[*Unit]*Route) bool {
+	a.behind = nil
 	var leaving []*Unit
 	left := map[*Unit]int{}
 	for _, u := range units {
@@ -79,8 +80,8 @@ func (a *Army) setOff(units []*Unit, ways map[*Unit]*Route) bool {
 		}
 	}
 	slices.SortStableFunc(leaving, func(u, v *Unit) int { return left[v] - left[u] })
-	_, largest := a.spaces()
-	crowded := a.fullFor(largest, func(occupant) bool { return true })
+	crowded := a.fullFor(a.largest(), func(occupant) bool { return true })
+	onWay := slices.Clone(leaving)
 
 	for len(leaving) > 0 {
 		most := left[leaving[0]]
@@ -113,32 +114,42 @@ func (a *Army) setOff(units []*Unit, ways map[*Unit]*Route) bool {
 		}
 		return false
 	}
+	for _, u := range onWay {
+		for _, step := range dirSteps {
+			p := u.to.Add(step)
+			if ways[u].stepsFrom(p) != left[u]-1 {
+				continue
+			}
+			if other := u.blocker(p); other != nil && other.goesOn() {
+				// It only has to wait for the army ahead to go on.
+				a.behind = other
+				return false
+			}
+		}
+	}
 	return true
 }
 
 // stepAlong returns the direction of a step that brings the unit closer to the end of way, onto a
-// tile with room for it. If there are several, it keeps to its heading. It returns false if there
+// tile with room for it and without another army. If there are several, it keeps to its heading. It returns false if there
 // is none.
 func (u *Unit) stepAlong(way *Route) (Dir, bool) {
 	left := way.stepsOut(u.to)
 	for _, dir := range []Dir{u.heading, DirUp, DirRight, DirDown, DirLeft} {
-		if p := u.to.Add(dirSteps[dir]); left > 0 && way.stepsFrom(p) == left-1 && u.fits(p) {
+		if p := u.to.Add(dirSteps[dir]); left > 0 && way.stepsFrom(p) == left-1 && u.canEnter(p) {
 			return dir, true
 		}
 	}
 	return 0, false
 }
 
-// spaces returns the least and the most space that any of the units takes up.
-func (a *Army) spaces() (least, most float64) {
-	for i, u := range a.units {
-		space := u.Size.space()
-		if i == 0 {
-			least = space
-		}
-		least, most = min(least, space), max(most, space)
+// largest returns the most space that any of the units takes up.
+func (a *Army) largest() float64 {
+	most := 0.0
+	for _, u := range a.units {
+		most = max(most, u.Size.space())
 	}
-	return least, most
+	return most
 }
 
 // fullFor reports for each tile whether those that counts picks leave less than space on it.
@@ -153,19 +164,15 @@ func (a *Army) fullFor(space float64, counts func(occupant) bool) [tilesPerLayer
 }
 
 // passable returns route without the tiles that the army can't get past: those that enemies
-// hold, or that are full of units outside the army that stay there.
+// hold, or that units outside the army stay on.
 func (a *Army) passable(route *Route) *Route {
-	smallest, _ := a.spaces()
-	full := a.fullFor(smallest, func(m occupant) bool {
-		u, ok := m.(*Unit)
-		return ok && u.army != a && u.staysPut()
-	})
+	held := a.heldByOthers()
 	if a.leader.crowd != nil {
 		for _, e := range a.leader.crowd.enemies() {
-			full[tileIndex(e.on)] = true
+			held[tileIndex(e.on)] = true
 		}
 	}
-	return route.avoiding(full)
+	return route.avoiding(held)
 }
 
 // reach returns a route on which every tile that someone in the army can walk to has a way.
@@ -219,8 +226,8 @@ func (a *Army) nearestEnd(route, path *Route) (image.Point, bool) {
 	return best, found
 }
 
-// roomFor returns how much space is left on each tile for units of the army, next to everyone
-// else who stays there, and those of the army who are not in units.
+// roomFor returns how much space is left on each tile for units of the army, next to those
+// of the army who are not in units. There is none where another army stays.
 func (a *Army) roomFor(units []*Unit) [tilesPerLayer]float64 {
 	var room [tilesPerLayer]float64
 	c := a.leader.crowd
@@ -237,8 +244,11 @@ func (a *Army) roomFor(units []*Unit) [tilesPerLayer]float64 {
 		}
 		return !ok || u.staysPut()
 	})
+	held := a.heldByOthers()
 	for i := range room {
-		room[i] = c.board.tiles[i].Capacity - used[i]
+		if !held[i] {
+			room[i] = c.board.tiles[i].Capacity - used[i]
+		}
 	}
 	return room
 }

@@ -77,13 +77,18 @@ type button struct {
 
 // newButtons returns all the buttons, with one for each kind of unit to recruit.
 func newButtons(recruits []string) []button {
-	var units []button
+	units := []button{{
+		label:    "New: Follow",
+		labelNow: (*Game).newCommandLabel,
+		press:    func(g *Game, _ *Orders) { g.nextNewCommand() },
+		enabled:  func(*Game) bool { return true },
+	}}
 	for _, name := range recruits {
 		units = append(units, button{
 			// Every button has room for the longest count.
 			label: fmt.Sprintf("%s x%d", name, queueMax),
 			labelNow: func(g *Game) string {
-				if n := g.queued(name); n > 0 {
+				if n := g.inQueue(name); n > 0 {
 					return fmt.Sprintf("%s x%d", name, n)
 				}
 				return name
@@ -101,7 +106,7 @@ func newButtons(recruits []string) []button {
 	})
 	top := []button{
 		{
-			label:   "R Join army",
+			label:   "R Join",
 			press:   func(_ *Game, o *Orders) { o.recruit = true },
 			enabled: func(g *Game) bool { return g.phases.current == PhaseStandby },
 		},
@@ -109,6 +114,28 @@ func newButtons(recruits []string) []button {
 			label:   "N Next map",
 			press:   func(g *Game, _ *Orders) { g.nextLevel() },
 			enabled: func(g *Game) bool { return len(g.levels.next) > 0 },
+		},
+		{
+			label: "F Reinforce",
+			press: func(_ *Game, o *Orders) { o.reinforce = true },
+			enabled: func(g *Game) bool {
+				army := g.player.active
+				return army != nil && (army.reinforcing || army.hasSpace())
+			},
+			// It waits for the main phase, and for an army next to it.
+			chosen: func(g *Game) bool { return g.player.active != nil && g.player.active.reinforcing },
+		},
+		{
+			label: "G Swap",
+			press: func(_ *Game, o *Orders) { o.swap = true },
+			enabled: func(g *Game) bool {
+				army := g.player.active
+				return army != nil && (g.choosing || army.swapWith != nil || len(g.player.swapPartners()) > 0)
+			},
+			// It waits for the second main phase, or for the player to pick an army.
+			chosen: func(g *Game) bool {
+				return g.choosing || g.player.active != nil && g.player.active.swapWith != nil
+			},
 		},
 	}
 	command := func(label string, c Command) button {
@@ -211,6 +238,10 @@ func (g *Game) click(p image.Point, o *Orders) {
 	if !g.levels.current.board.contains(tile) {
 		return
 	}
+	if g.choosing {
+		g.chooseSwap(tile)
+		return
+	}
 	g.selectArmy(tile)
 	g.selected = &tile
 	g.toggleStart(tile)
@@ -243,7 +274,11 @@ func (g *Game) armyLines() []string {
 	if g.player.active == nil {
 		return []string{"Army: none"}
 	}
-	return append(g.player.active.lines(g.route), g.player.active.roster()...)
+	lines := g.player.active.lines(g.route)
+	if g.choosing {
+		lines[1] = "Click an army to swap with"
+	}
+	return append(lines, g.player.active.roster()...)
 }
 
 // panelCorner returns where on the screen the panel's top left corner is.
