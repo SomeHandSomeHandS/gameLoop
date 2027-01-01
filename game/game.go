@@ -62,6 +62,8 @@ type Game struct {
 	pick string
 	// buttons are all the buttons in the panel.
 	buttons []button
+	// panel is the image that the panel is drawn on.
+	panel *ebiten.Image
 
 	mode          Mode
 	gameOverCount int
@@ -75,13 +77,8 @@ type Game struct {
 var tilesImage *ebiten.Image
 
 const (
-	// The map is on the left of the screen with the queue below it, and the panel on the right.
-	boardWidth   = 240
-	boardHeight  = 240
-	screenWidth  = boardWidth + panelWidth
-	screenHeight = boardHeight + queueHeight
-
-	// The adventurer starts in the middle of a path tile below the house.
+	// The adventurer starts here, in the middle of a path tile below the house, unless the map has
+	// another place for it.
 	playerStartX = 7*tileSize + unitOffsetX
 	playerStartY = 9*tileSize + unitOffsetY
 )
@@ -157,10 +154,22 @@ func (g *Game) nextLevel() {
 	}
 }
 
+// placePlayer puts the adventurer on the current level's place for it. Without one it stays where
+// it is, unless that is off this map.
+func (g *Game) placePlayer() {
+	level := g.levels.current
+	if level.Hero != nil {
+		g.player.x, g.player.y = unitPosition(*level.Hero)
+	} else if !level.board.contains(g.player.tile()) {
+		g.player.x, g.player.y = playerStartX, playerStartY
+	}
+}
+
 // startLevel puts new units and enemies on the current level and starts over
 // from the start phase. The adventurer leaves its armies behind on the last level.
 func (g *Game) startLevel() {
 	g.route = NewRoute(g.levels.current)
+	g.placePlayer()
 	g.player.leaveArmies()
 	g.player.scene = scene{}
 	g.phases = PhaseLoop{}
@@ -285,7 +294,10 @@ func (g *Game) Update() error {
 			return nil
 		}
 
+		size := g.screenSize()
 		orders := g.input.Orders()
+		// A smaller map has the panel where a larger one has tiles.
+		orders.moving = orders.moving && g.levels.current.board.contains(orders.goal)
 		if shouldChangeLevel(inpututil.IsKeyJustPressed) {
 			g.nextLevel()
 		}
@@ -296,6 +308,9 @@ func (g *Game) Update() error {
 			g.toggleBlocked(image.Pt(ebiten.CursorPosition()).Div(tileSize))
 		}
 		g.playTick(orders)
+		if g.screenSize() != size {
+			g.FitWindow()
+		}
 
 	case ModeDefeat:
 		if shouldEndGame(inpututil.IsKeyJustPressed) {
@@ -525,10 +540,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 
 	g.drawPursuit(screen)
-	drawHitWords(screen, g.crowd.members)
+	drawHitWords(screen, g.crowd.members, g.levels.current.board.pixels().X)
 	g.drawPanel(screen)
 	if g.mode == ModeDefeat {
-		ebitenutil.DebugPrintAt(screen, g.player.Name+" has fallen.\nPress Enter to try again.", 45, 100)
+		middle := g.levels.current.board.pixels().Div(2)
+		ebitenutil.DebugPrintAt(screen, g.player.Name+" has fallen.\nPress Enter to try again.", middle.X-75, middle.Y-20)
 	}
 }
 
@@ -620,5 +636,6 @@ func (g *Game) drawBlockedTiles(screen *ebiten.Image) {
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
-	return screenWidth, screenHeight
+	size := g.screenSize()
+	return size.X, size.Y
 }

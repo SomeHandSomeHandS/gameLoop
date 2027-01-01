@@ -67,15 +67,16 @@ type hitWord struct {
 }
 
 // hitWords returns the clinks and crits to draw, above the health bars of those who were just
-// hit. Where some would overlap, the later ones go higher, such as a crit that the armor stopped.
-func hitWords(members []occupant) []hitWord {
+// hit. mapPixels is how wide the map is on the
+// screen. Where some would overlap, the later ones go higher, such as a crit that the armor stopped.
+func hitWords(members []occupant, mapPixels int) []hitWord {
 	var words []hitWord
 	add := func(e *Entity, img *ebiten.Image) {
 		size := img.Bounds().Size()
 		x, _ := e.drawnFeet()
 		corner := image.Pt(int(x)-size.X/2, int(e.healthBarTop())-size.Y-1)
 		// The words at the edges stay on the screen.
-		corner.X = min(max(corner.X, 0), boardWidth-size.X)
+		corner.X = min(max(corner.X, 0), mapPixels-size.X)
 		spot := image.Rectangle{Min: corner, Max: corner.Add(size)}
 		for i := 0; i < len(words); i++ {
 			if words[i].spot.Overlaps(spot) {
@@ -99,8 +100,8 @@ func hitWords(members []occupant) []hitWord {
 
 // drawHitWords shows a clink above everyone whose armor just stopped a hit, and a crit above
 // everyone who was just hit with the highest strength roll or above.
-func drawHitWords(screen *ebiten.Image, members []occupant) {
-	for _, w := range hitWords(members) {
+func drawHitWords(screen *ebiten.Image, members []occupant, mapPixels int) {
+	for _, w := range hitWords(members, mapPixels) {
 		op := &ebiten.DrawImageOptions{}
 		op.GeoM.Translate(float64(w.spot.Min.X), float64(w.spot.Min.Y))
 		screen.DrawImage(w.image, op)

@@ -105,7 +105,7 @@ func (g *Game) queueLine() string {
 	if len(g.queue) == 0 {
 		return "Queue: empty"
 	}
-	const most = (boardWidth - 10) / charWidth
+	most := (g.levels.current.board.pixels().X - 10) / charWidth
 	line := "Queue: " + strings.Join(g.queue, ", ")
 	for shown := len(g.queue) - 1; len(line) > most && shown >= 0; shown-- {
 		line = fmt.Sprintf("Queue: %s +%d more", strings.Join(g.queue[:shown], ", "), len(g.queue)-shown)

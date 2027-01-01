@@ -7,11 +7,11 @@ import (
 )
 
 func TestLayout(t *testing.T) {
-	g := &Game{}
+	g := newTestGame(t)
 	width, height := g.Layout(999, 999)
 
-	if width != screenWidth || height != screenHeight {
-		t.Fatalf("expected layout %dx%d, got %dx%d", screenWidth, screenHeight, width, height)
+	if width != 480 || height != 255 {
+		t.Fatalf("expected layout 480x255, got %dx%d", width, height)
 	}
 }
 

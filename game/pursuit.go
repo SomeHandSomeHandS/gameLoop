@@ -156,7 +156,7 @@ func (g *Game) drawPursuit(screen *ebiten.Image) {
 		left, top = int(x)-tileSize/2-size.X, top+tileSize
 	}
 	// The sign stays on the map at its edges.
-	left, top = min(max(left, 0), boardWidth-size.X), max(top, 0)
+	left, top = min(max(left, 0), g.levels.current.board.pixels().X-size.X), max(top, 0)
 	op.GeoM.Translate(float64(left), float64(top))
 	screen.DrawImage(img, op)
 }

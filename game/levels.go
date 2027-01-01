@@ -16,17 +16,28 @@ const (
 	// tilesFile gives the properties of the tiles that all the maps use.
 	tilesFile = "tiles.json"
 
-	tilesPerLayer = (boardWidth / tileSize) * (boardHeight / tileSize)
+	// defaultMapSize is how many tiles wide and high a map is if its file doesn't say.
+	defaultMapSize = 15
 )
 
 // levelFiles lists the maps in the order they are played.
-var levelFiles = []string{"simple.json", "cool.json", "sweet.json", "house.json"}
+var levelFiles = []string{"split.json", "simple.json", "cool.json", "sweet.json", "house.json"}
 
 // Level is one map. Each layer lists its tile indexes row by row, and layers
 // are drawn in order, so later ones appear on top.
 type Level struct {
-	Name   string  `json:"name"`
+	Name string `json:"name"`
+
+	// Width and Height are how many tiles the map has, or 0 for defaultMapSize. They can't be more
+	// than mapWidth and mapHeight.
+	Width  int `json:"width"`
+	Height int `json:"height"`
+
 	Layers [][]int `json:"layers"`
+
+	// Hero is the tile that the adventurer starts on. Without it, the adventurer keeps its place
+	// from the last map, if this one is big enough for that.
+	Hero *image.Point `json:"hero"`
 
 	// Starts and Ends are the tiles that units set off from and head for,
 	// counted from 0 at the top left.
@@ -97,12 +108,24 @@ func loadLevel(path string, set TileSet) (*Level, error) {
 	return level, nil
 }
 
+// size returns how many tiles wide and high the map is.
+func (l *Level) size() image.Point {
+	size := image.Pt(l.Width, l.Height)
+	if size.X == 0 {
+		size.X = defaultMapSize
+	}
+	if size.Y == 0 {
+		size.Y = defaultMapSize
+	}
+	return size
+}
+
 // init checks the level and builds its board.
 func (l *Level) init(set TileSet) error {
 	if len(l.Layers) == 0 {
 		return fmt.Errorf("no layers")
 	}
-	board, err := NewBoard(l.Layers, set)
+	board, err := NewBoard(l.Layers, l.size(), set)
 	if err != nil {
 		return err
 	}
@@ -112,12 +135,15 @@ func (l *Level) init(set TileSet) error {
 		return fmt.Errorf("has start points but no end points")
 	}
 	for _, p := range slices.Concat(l.Starts, l.Ends) {
-		if !onMap(p) {
+		if !board.contains(p) {
 			return fmt.Errorf("start or end point %v is off the map", p)
 		}
 		if !board.SpritePath(p) {
 			return fmt.Errorf("start or end point %v is not on a sprite path", p)
 		}
+	}
+	if l.Hero != nil && !board.Traversable(*l.Hero) {
+		return fmt.Errorf("adventurer can't stand on %v", *l.Hero)
 	}
 	for _, p := range l.Enemies {
 		if !board.SpritePath(p) {

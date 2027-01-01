@@ -12,14 +12,18 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
-// panelWidth is how wide the panel next to the map is.
-const panelWidth = 240
+// The panel is next to the map. Places in it are counted from its own top left corner, because how
+// far to the right it is depends on the map.
+const (
+	panelWidth  = 240
+	panelHeight = 255
+)
 
 const (
 	// charWidth is the width of a character that DebugPrint draws.
 	charWidth  = 6
 	panelLine  = 11
-	panelLeft  = boardWidth + 5
+	panelLeft  = 5
 	panelChars = (panelWidth - 10) / charWidth
 
 	// These are the tops of the parts of the panel.
@@ -40,17 +44,17 @@ const (
 
 	// The button to attach or detach the active army is to the right of the army's second line.
 	attachWidth = 62
-	attachLeft  = screenWidth - 5 - attachWidth
+	attachLeft  = panelWidth - 5 - attachWidth
 	attachTop   = armyTop + panelLine
 
 	// The buttons to rotate it are below that, to the right of its units.
 	rotateWidth = 88
-	rotateLeft  = screenWidth - 5 - rotateWidth
+	rotateLeft  = panelWidth - 5 - rotateWidth
 	rotateTop   = attachTop + buttonHeight + buttonGap
 
 	// The buttons to pause and skip the phase are to the right of the phase's second line.
 	skipWidth  = 42
-	skipLeft   = screenWidth - 5 - skipWidth
+	skipLeft   = panelWidth - 5 - skipWidth
 	pauseWidth = 52
 	pauseLeft  = skipLeft - buttonGap - pauseWidth
 	pauseTop   = phaseTop + panelLine + 1
@@ -61,7 +65,8 @@ type button struct {
 	label string
 	// labelNow replaces label, if it isn't nil, with one that is no longer.
 	labelNow func(g *Game) string
-	area     image.Rectangle
+	// area is where it is in the panel.
+	area image.Rectangle
 	// press adds to the orders for this tick, or does something else.
 	press func(g *Game, o *Orders)
 	// enabled reports whether pressing it does anything now.
@@ -180,7 +185,7 @@ func newButtons(recruits []string) []button {
 // buttonRow places buttons next to each other, as wide as the panel together. The space that
 // their labels leave is shared evenly.
 func buttonRow(top int, row []button) []button {
-	free := panelWidth - 2*(panelLeft-boardWidth) - (len(row)-1)*buttonGap
+	free := panelWidth - 2*panelLeft - (len(row)-1)*buttonGap
 	for _, b := range row {
 		free -= len(b.label) * charWidth
 	}
@@ -196,15 +201,16 @@ func buttonRow(top int, row []button) []button {
 // click handles a left click at p. In the panel it presses the button there. On the map it
 // selects the tile and the army there, and turns a starting position on or off.
 func (g *Game) click(p image.Point, o *Orders) {
+	inPanel := p.Sub(g.panelCorner())
 	for _, b := range g.buttons {
-		if p.In(b.area) && b.enabled(g) {
+		if inPanel.In(b.area) && b.enabled(g) {
 			b.press(g, o)
 		}
 	}
-	if !p.In(image.Rect(0, 0, boardWidth, boardHeight)) {
+	tile := p.Div(tileSize)
+	if !g.levels.current.board.contains(tile) {
 		return
 	}
-	tile := p.Div(tileSize)
 	g.selectArmy(tile)
 	g.selected = &tile
 	g.toggleStart(tile)
@@ -240,16 +246,35 @@ func (g *Game) armyLines() []string {
 	return append(g.player.active.lines(g.route), g.player.active.roster()...)
 }
 
+// panelCorner returns where on the screen the panel's top left corner is.
+func (g *Game) panelCorner() image.Point {
+	return image.Pt(g.levels.current.board.pixels().X, 0)
+}
+
 // drawPanel shows the phase, the active army, the selected tile, the battle stats and the buttons,
 // and the queue below the map.
 func (g *Game) drawPanel(screen *ebiten.Image) {
 	background := color.RGBA{R: 24, G: 26, B: 38, A: 255}
-	vector.FillRect(screen, boardWidth, 0, panelWidth, screenHeight, background, false)
-	vector.FillRect(screen, 0, boardHeight, boardWidth, queueHeight, background, false)
-	ebitenutil.DebugPrintAt(screen, g.queueLine(), 5, boardHeight-1)
+	board, size := g.levels.current.board.pixels(), g.screenSize()
+	vector.FillRect(screen, float32(board.X), 0, panelWidth, float32(size.Y), background, false)
+	vector.FillRect(screen, 0, float32(board.Y), float32(board.X), float32(size.Y-board.Y), background, false)
+	ebitenutil.DebugPrintAt(screen, g.queueLine(), 5, board.Y-1)
 
+	if g.panel == nil {
+		g.panel = ebiten.NewImage(panelWidth, panelHeight)
+	}
+	g.panel.Clear()
+	g.drawPanelParts(g.panel)
+	op := &ebiten.DrawImageOptions{}
+	corner := g.panelCorner()
+	op.GeoM.Translate(float64(corner.X), float64(corner.Y))
+	screen.DrawImage(g.panel, op)
+}
+
+// drawPanelParts draws everything in the panel onto its own image.
+func (g *Game) drawPanelParts(screen *ebiten.Image) {
 	printLines(screen, phaseTop, g.phaseLines())
-	const barWidth = panelWidth - 2*(panelLeft-boardWidth)
+	const barWidth = panelWidth - 2*panelLeft
 	left := float32(g.phases.ticksLeft()) / float32(phases[g.phases.current].ticks)
 	vector.FillRect(screen, panelLeft, barTop, barWidth, 3, color.RGBA{R: 60, G: 64, B: 84, A: 255}, false)
 	vector.FillRect(screen, panelLeft, barTop, barWidth*left, 3, startColor, false)

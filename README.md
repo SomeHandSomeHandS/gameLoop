@@ -254,11 +254,11 @@ to a tile, and nobody can walk onto their tile. The adventurer and units get a b
 
 ### The boss
 
-The Red Knight, who is very large, guards the door on the simple and house maps. He is an enemy like the
+The Red Knight, who is very large, guards the door on the split, simple and house maps. He is an enemy like the
 others, and stands alone on one tile. Units heading for an end point that an enemy
 holds go to the path tiles next to that enemy instead, and fight from there.
 
-An army of three medium enemies waits on the tile in front of him. On the simple map they block the
+An army of three medium enemies waits on the tile in front of him. On the split and simple maps they block the
 only way to him. On the house map, units can get to the tiles beside him and beside them, and hit him from both.
 
 On the house map, while he stands, a new wave of units sets off every few turns: one from each start
@@ -267,12 +267,22 @@ door. His stats are in `entities.json`, and the map file sets his place and the 
 
 ## Maps
 
-The maps are `levels/simple.json`, `levels/cool.json`, `levels/sweet.json` and
-`levels/house.json`, played in that order. The first one is for quick testing: one start
+The maps are `levels/split.json`, `levels/simple.json`, `levels/cool.json`, `levels/sweet.json` and
+`levels/house.json`, played in that order.
+
+The split map is for testing on a bigger map, of 30 by 45 tiles. From one start point at the bottom, a
+single path splits to the left and right. Both sides go up, are equally long, and come together again 8 tiles below the house, where
+the Red Knight and his three guards are at the door. Units that march by themselves take the right side, unless it is blocked.
+
+The simple map is for quick testing: one start
 point at the bottom, a path one tile wide, and the Red Knight and his three guards at the
-door, with no waves. Each map has a name and one or more layers of 15 by 15 tile
-numbers, drawn in order. To add a map, add its file name to `levelFiles` in
+door, with no waves. Each map has a name and one or more layers of tile
+numbers, drawn in order. A layer has 15 by 15 of them, unless the file sets another `width` and `height`. The largest
+possible map is `mapWidth` by `mapHeight` in `game/route.go`, which is 30 by 45. To add a map, add its file name to `levelFiles` in
 `game/levels.go`.
+
+The window is as big as the map needs, so it changes size when a map of another size comes up. Everything is drawn at
+twice its size, or smaller if the window wouldn't fit on the monitor. This is in `game/window.go`.
 
 ### Tile properties
 
@@ -303,6 +313,9 @@ These fields in a map file set where units walk. All of them are optional.
 | --- | --- |
 | `starts` | Sprite path tiles where units set off, one each, such as `{"x": 0, "y": 3}` |
 | `ends` | Sprite path tiles where units can finish; each unit heads for the nearest one it can reach |
+
+`hero` is the tile that the adventurer starts on, such as `{"x": 14, "y": 42}`. Without it, the adventurer keeps its place from
+the last map, or starts below the house if that place isn't on this map.
 
 `enemies` works the same way: it lists the sprite path tiles that enemies stand on, but not
 start points. List a tile once for each enemy on it. The game doesn't start if a map has

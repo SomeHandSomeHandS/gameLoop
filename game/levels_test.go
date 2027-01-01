@@ -50,7 +50,7 @@ func TestInitLevels_ShippedMaps(t *testing.T) {
 
 	// A tile where the cool and sweet maps differ, so swapped files are caught.
 	const x, y = 2, 7
-	pos := y*(boardWidth/tileSize) + x
+	pos := y*defaultMapSize + x
 
 	check := func(name string, tile int) {
 		t.Helper()
@@ -65,6 +65,10 @@ func TestInitLevels_ShippedMaps(t *testing.T) {
 		}
 	}
 
+	if levels.current.Name != "split layer" {
+		t.Fatalf("the first level is %q", levels.current.Name)
+	}
+	levels.setLevel()
 	check("simple layer", 243)
 	levels.setLevel()
 	check("cool layer", 244)
@@ -83,7 +87,7 @@ func TestHouseLevel_EveryStartLeadsToTheDoor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bottom := mapHeight - 1
+	bottom := defaultMapSize - 1
 	starts := []image.Point{{X: 0, Y: bottom}, {X: 7, Y: bottom}, {X: 14, Y: bottom}}
 	if !slices.Equal(level.Starts, starts) {
 		t.Fatalf("got starts %v, want %v", level.Starts, starts)
@@ -108,7 +112,7 @@ func TestSimpleLevel_OnePathToTheGuardedDoor(t *testing.T) {
 	level := g.levels.current
 
 	door := image.Pt(7, 5)
-	if want := []image.Point{{X: 7, Y: mapHeight - 1}}; !slices.Equal(level.Starts, want) {
+	if want := []image.Point{{X: 7, Y: defaultMapSize - 1}}; !slices.Equal(level.Starts, want) {
 		t.Errorf("got starts %v, want %v", level.Starts, want)
 	}
 	if want := []image.Point{door}; !slices.Equal(level.Ends, want) {
@@ -119,8 +123,8 @@ func TestSimpleLevel_OnePathToTheGuardedDoor(t *testing.T) {
 	}
 
 	// The path is one tile wide, also at the door.
-	for y := door.Y; y < mapHeight; y++ {
-		for x := range mapWidth {
+	for y := door.Y; y < defaultMapSize; y++ {
+		for x := range defaultMapSize {
 			if got, want := level.board.SpritePath(image.Pt(x, y)), x == door.X; got != want {
 				t.Errorf("sprite path at (%d,%d) is %v, want %v", x, y, got, want)
 			}
@@ -141,6 +145,131 @@ func TestSimpleLevel_OnePathToTheGuardedDoor(t *testing.T) {
 	}
 	if len(g.units) != 1 {
 		t.Errorf("got %d units, want 1", len(g.units))
+	}
+}
+
+func TestSplitLevel_TwoWaysToTheHouse(t *testing.T) {
+	g := newGameOn(t, "split layer")
+	level := g.levels.current
+	if level.Width < 2*defaultMapSize || level.Height < 3*defaultMapSize {
+		t.Errorf("map is %d by %d, want at least twice as wide and three times as high as the others", level.Width, level.Height)
+	}
+	start, fork, join, door := level.Starts[0], image.Pt(14, 35), image.Pt(14, 12), level.Ends[0]
+	if above, _ := level.board.Tile(door.Add(dirSteps[DirUp])); above.Name != "house" {
+		t.Errorf("tile above the end point is %q, want house", above.Name)
+	}
+	if g.player.tile() != *level.Hero {
+		t.Errorf("adventurer starts on %v, want %v", g.player.tile(), *level.Hero)
+	}
+
+	// Without one of the sides the other still leads to the door, and it is as long.
+	left, right := image.Pt(5, 20), image.Pt(23, 20)
+	route := NewRoute(level)
+	steps := route.stepsFrom(start)
+	for _, side := range []image.Point{left, right} {
+		route.SetBlocked(side, true)
+		if got := route.stepsFrom(start); got != steps {
+			t.Errorf("without %v the door is %d steps away, want %d", side, got, steps)
+		}
+		route.SetBlocked(side, false)
+	}
+	// There is no other way, and only a single path before the fork and after the join.
+	for _, tiles := range [][]image.Point{{left, right}, {fork}, {join}, {join.Add(dirSteps[DirUp])}} {
+		for _, p := range tiles {
+			route.SetBlocked(p, true)
+		}
+		if route.stepsFrom(start) != unreachable {
+			t.Errorf("there is a way around %v", tiles)
+		}
+		for _, p := range tiles {
+			route.SetBlocked(p, false)
+		}
+	}
+	if got := join.Y - door.Y + 1; got != 8 {
+		t.Errorf("%d tiles of single path before the house, want 8", got)
+	}
+}
+
+func TestSplitLevel_ArmiesTakeEitherSide(t *testing.T) {
+	for name, tt := range map[string]struct {
+		via  image.Point
+		side int
+	}{
+		"marching":       {image.Point{}, 23},
+		"sent left":      {image.Pt(5, 20), 5},
+		"sent right too": {image.Pt(23, 20), 23},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newGameOn(t, "split layer")
+			u := g.units[0]
+			giveArmy(g.player, CommandMarch, u)
+			if tt.via != (image.Point{}) {
+				g.player.Move(tt.via)
+			}
+			passed := map[int]bool{}
+			for range 20 * 862 {
+				if u.to.Y == 20 {
+					passed[u.to.X] = true
+				}
+				if tt.via == u.to {
+					g.player.Command(CommandMarch)
+				}
+				if g.enemies[0].touches(u.to) {
+					break
+				}
+				g.playTick(Orders{})
+			}
+			if !g.enemies[0].touches(u.to) {
+				t.Errorf("only got to %v, not to the guards", u.to)
+			}
+			if len(passed) != 1 || !passed[tt.side] {
+				t.Errorf("passed columns %v, want %d", passed, tt.side)
+			}
+			t.Logf("got there in turn %d", g.phases.number())
+		})
+	}
+}
+
+func TestNextLevel_SmallerMap(t *testing.T) {
+	g := newGameOn(t, "split layer")
+	large := g.screenSize()
+	g.nextLevel()
+	if size := g.screenSize(); size.X >= large.X || size.Y >= large.Y {
+		t.Errorf("screen is %v, want it smaller than %v", size, large)
+	}
+	board := g.levels.current.board
+	if !board.contains(g.player.tile()) {
+		t.Errorf("adventurer is off the map on %v", g.player.tile())
+	}
+	for range 600 {
+		g.player.Walk(DirRight, true)
+	}
+	if !board.contains(g.player.tile()) {
+		t.Errorf("adventurer walked off the map to %v", g.player.tile())
+	}
+}
+
+func TestWindowSize(t *testing.T) {
+	screen := image.Pt(720, 735)
+	for name, tt := range map[string]struct{ monitor, want image.Point }{
+		"fits twice":      {image.Pt(3840, 2160), image.Pt(1440, 1470)},
+		"just fits twice": {image.Pt(1920, 1570), image.Pt(1440, 1470)},
+		"low":             {image.Pt(1920, 835), image.Pt(720, 735)},
+		"narrow":          {image.Pt(1080, 1920), image.Pt(1080, 1102)},
+		"unknown":         {image.Point{}, image.Pt(1440, 1470)},
+	} {
+		if got := windowSize(screen, tt.monitor); got != tt.want {
+			t.Errorf("%s: got %v, want %v", name, got, tt.want)
+		}
+	}
+}
+
+func TestLoadLevel_InvalidSize(t *testing.T) {
+	for _, size := range []image.Point{{X: mapWidth + 1, Y: 15}, {X: 15, Y: mapHeight + 1}, {X: -1, Y: -1}} {
+		level := Level{Width: size.X, Height: size.Y, Layers: [][]int{filledLayer(size.X*size.Y, testFloor)}}
+		if err := level.init(testTiles); err == nil {
+			t.Errorf("a map of %v was loaded", size)
+		}
 	}
 }
 
@@ -177,12 +306,13 @@ func TestLoadLevel_InvalidJSON(t *testing.T) {
 }
 
 func TestLoadLevel_InvalidLayers(t *testing.T) {
+	const size = defaultMapSize * defaultMapSize
 	tests := map[string][][]int{
 		"no layers":     nil,
-		"short layer":   {filledLayer(tilesPerLayer-1, 1)},
-		"long layer":    {filledLayer(tilesPerLayer, 1), filledLayer(tilesPerLayer+1, 1)},
-		"negative tile": {filledLayer(tilesPerLayer, -1)},
-		"unknown tile":  {filledLayer(tilesPerLayer, 3)},
+		"short layer":   {filledLayer(size-1, 1)},
+		"long layer":    {filledLayer(size, 1), filledLayer(size+1, 1)},
+		"negative tile": {filledLayer(size, -1)},
+		"unknown tile":  {filledLayer(size, 3)},
 	}
 
 	for name, layers := range tests {
