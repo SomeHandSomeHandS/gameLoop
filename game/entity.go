@@ -304,6 +304,10 @@ type Entities struct {
 	adventurers map[string]Entity
 	units       map[string]Entity
 	enemies     map[string]Entity
+
+	// recruits are the names of the units that can be recruited, which is all of them, in the
+	// order of the file.
+	recruits []string
 }
 
 // loadEntities reads the adventurers, army units and enemies with their sprite sheets.
@@ -332,6 +336,9 @@ func loadEntities(path string) (*Entities, error) {
 	}
 	if entities.units, err = buildEntities(file.ArmyUnits, filepath.Dir(path), startUnit); err != nil {
 		return nil, fmt.Errorf("invalid army units in %q: %w", path, err)
+	}
+	for _, unit := range file.ArmyUnits {
+		entities.recruits = append(entities.recruits, unit.Name)
 	}
 	if entities.enemies, err = buildEntities(file.Enemies, filepath.Dir(path), levelEnemy, levelBoss); err != nil {
 		return nil, fmt.Errorf("invalid enemies in %q: %w", path, err)

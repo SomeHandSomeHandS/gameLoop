@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"slices"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -27,34 +28,87 @@ func (g *Game) startActive(tile image.Point) bool {
 	return g.start != nil && *g.start == tile
 }
 
-// canRecruitNew reports whether a new unit can come in now, with what to tell the player.
-func (g *Game) canRecruitNew() (message string, ok bool) {
-	unit := g.entities.units[startUnit]
+// recruitPhase is when the units in the queue come in. They can be queued in any phase.
+const recruitPhase = PhaseStandby
+
+// queueMax is how many units can be in the queue.
+const queueMax = 9
+
+// queueUnit puts one more unit in the queue, if there is room in it.
+func (g *Game) queueUnit(name string) {
+	g.pick = name
+	if len(g.queue) < queueMax {
+		g.queue = append(g.queue, name)
+	}
+}
+
+// unqueue takes the unit that was queued last out of the queue.
+func (g *Game) unqueue() {
+	if n := len(g.queue); n > 0 {
+		g.queue = g.queue[:n-1]
+	}
+}
+
+// queued returns how many units of a kind are in the queue.
+func (g *Game) queued(name string) int {
+	n := 0
+	for _, q := range g.queue {
+		if q == name {
+			n++
+		}
+	}
+	return n
+}
+
+// nextRecruit reports whether the first unit in the queue can come in now, with what to tell the
+// player.
+func (g *Game) nextRecruit() (message string, ok bool) {
+	if len(g.queue) == 0 {
+		return "Recruit (Shift queues the outlined):", false
+	}
+	unit := g.entities.units[g.queue[0]]
 	unit.crowd = g.crowd
 	switch {
 	case g.start == nil:
-		return "To recruit, click a starting position", false
-	case g.phases.current != PhaseMain && g.phases.current != PhaseSecond:
-		return "Recruit in Main or Second main", false
+		return "Queued: click a starting position", false
+	case g.phases.current != recruitPhase:
+		return fmt.Sprintf("Queued units come in the %v phase", recruitPhase), false
 	case !g.crowd.canAdd(unit.Size):
-		return fmt.Sprintf("Can't recruit: at the cap of %d", friendlyCap), false
+		return fmt.Sprintf("Queue waits: at the cap of %d", friendlyCap), false
 	case !unit.fits(*g.start):
-		return "Can't recruit: starting position full", false
+		return "Queue waits: starting position full", false
 	}
-	return "Press Shift to recruit", true
+	return "Queued units are coming in", true
 }
 
-// recruitNew puts a new unit of the adventurer's army on the active starting position, if the
-// rules allow one now. It can't move until the next standby phase is over.
-func (g *Game) recruitNew() {
-	if _, ok := g.canRecruitNew(); !ok {
-		return
+// recruitQueued puts units from the queue in the adventurer's army, on the active starting
+// position, for as long as the rules allow. They keep their order, so one that has to wait holds up those
+// behind it. New units can't move until the next standby phase is over, which can be this one.
+func (g *Game) recruitQueued() {
+	for {
+		if _, ok := g.nextRecruit(); !ok {
+			return
+		}
+		u := NewUnit(g.entities.units[g.queue[0]], *g.start)
+		g.queue = g.queue[1:]
+		u.waiting = true
+		u.tilesLeft = 0
+		g.addUnit(u)
+		g.player.enlist(u)
 	}
-	u := NewUnit(g.entities.units[startUnit], *g.start)
-	u.waiting = true
-	u.tilesLeft = 0
-	g.addUnit(u)
-	g.player.enlist(u)
+}
+
+// queueLine lists the units in the queue, as many as fit below the map.
+func (g *Game) queueLine() string {
+	if len(g.queue) == 0 {
+		return "Queue: empty"
+	}
+	const most = (boardWidth - 10) / charWidth
+	line := "Queue: " + strings.Join(g.queue, ", ")
+	for shown := len(g.queue) - 1; len(line) > most && shown >= 0; shown-- {
+		line = fmt.Sprintf("Queue: %s +%d more", strings.Join(g.queue[:shown], ", "), len(g.queue)-shown)
+	}
+	return line
 }
 
 var (

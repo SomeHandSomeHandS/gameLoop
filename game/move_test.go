@@ -259,7 +259,7 @@ func TestArmyKeys(t *testing.T) {
 	if !shouldToggleBlocked(pressing(ebiten.KeyB)) || shouldToggleBlocked(pressing(ebiten.KeyT)) {
 		t.Error("want B, and only B, to block or open a path")
 	}
-	for _, b := range buttons {
+	for _, b := range newTestGame(t).buttons {
 		if b.labelNow != nil {
 			g := &Game{player: adventurerOn(image.Pt(1, 1))}
 			for range 2 {

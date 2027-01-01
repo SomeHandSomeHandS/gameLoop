@@ -64,8 +64,8 @@ type Orders struct {
 	dir     Dir
 	walking bool
 
-	// recruit adds units close to the adventurer to its army, and newUnit has a new one come in
-	// at the active starting position.
+	// recruit adds units close to the adventurer to its army, and newUnit queues one more of
+	// the kind that was last queued.
 	recruit bool
 	newUnit bool
 

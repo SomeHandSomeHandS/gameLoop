@@ -27,7 +27,7 @@ go run ./cmd
 | Space, or gamepad A/B | Start | Attack; see [Attacking](#attacking) |
 | Left click or tap | Start | On the map: show that tile in the [panel](#the-panel), select the [army](#adventurers-and-armies) there, and turn a [starting position](#recruiting) on or off. In the panel: press a button |
 | WASD or arrow keys (hold) | Nothing | Walk, in any phase |
-| Shift | Nothing | [Recruit](#recruiting) a new unit, in the main and second main phases |
+| Shift | Nothing | [Queue](#recruiting) one more of the unit that was last queued, in any phase |
 | R | Nothing | Units on the map within 4 tiles join the army, in the standby phase |
 | Right click | Nothing | Send the active [army](#adventurers-and-armies) to that tile, in any phase |
 | T | Nothing | Attach the active army to the adventurer, or detach it, in any phase |
@@ -61,9 +61,12 @@ The panel on the right of the map shows, from top to bottom:
   there, and the health and weight of the whole army. For an enemy army that is the only one there, also its positions.
   With too many armies to fit, the first ones go without their health and weight.
 - The battle stats in the combat phase, and in the second main phase after skipping combat. The controls show at other times.
-- Whether a new unit can be recruited, and if not, why.
+- What the [queue](#recruiting) of new units is waiting for, and a button for each kind of unit with how many of them
+  are in it. Undo takes the last one out again.
 - Buttons, which do the same as their keys. They are gray when they do nothing at the moment,
   and the active army's command has a yellow line.
+
+The line below the map lists the units in the queue, in order.
 
 It is in `game/panel.go`.
 
@@ -73,10 +76,15 @@ The map's start points are also the starting positions for new units, and have a
 turns one on, which makes it green, and another click turns it off. Only one can be on at a time, so
 turning one on turns off the other. On a new map all are off.
 
-While one is on, Shift recruits a new unit there, straight into the attached army, or into a new one if none is attached. If the attached army is [full](#adventurers-and-armies), the unit waits there in another army. This
-works only in the main and second main phases, and as long as there is room on the
-[tile](#full-tiles) and under the [friendly cap](#friendly-cap). A new unit can't move until the next
-standby phase is over, and has a pale line under it until then. It does fight if an enemy is next to it. The rules are in `game/recruit.go`.
+Each kind of unit in `armyUnits` in `entities.json` has a button in the panel, which puts one in the queue.
+This works in any phase. Shift queues another of the last kind, which has a yellow line around its button. Up to 9 units
+can wait in the queue, and a new map empties it.
+
+The units come in during the standby phase, in the order of the queue, at the starting position that is on. They go
+straight into the attached army, or into a new one if none is attached. If the attached army is [full](#adventurers-and-armies), the unit waits there in another army.
+While no starting position is on, or there is no room on the
+[tile](#full-tiles) or under the [friendly cap](#friendly-cap), the queue waits. A new unit has a pale line under it, and can't
+move, until the standby phase is over. The rules are in `game/recruit.go`, where `recruitPhase` sets the phase.
 
 ## Phases
 
@@ -88,10 +96,10 @@ starts over at turn 1 when the map changes.
 | Phase | Ticks | What can happen |
 | --- | --- | --- |
 | Start | 5 | Nothing yet |
-| Standby | 180 | Have units on the map join |
-| Main | 120 | All units move, armies carry out their commands, and new ones can be [recruited](#recruiting). At the very end, the game finds the fights for combat |
+| Standby | 180 | [Queued](#recruiting) units come in, and units on the map can join |
+| Main | 120 | All units move, and armies carry out their commands. At the very end, the game finds the fights for combat |
 | Combat | 432 | The fights happen, and the battle stats show |
-| Second main | 120 | New units can be recruited. Units don't move |
+| Second main | 120 | Nothing yet. Units don't move |
 | End | 5 | Nothing yet |
 
 There are 60 ticks a second. The lengths are set one by one in `game/phase.go`. Keys
@@ -459,7 +467,7 @@ separately in `game/entity.go`:
 | `large` | 1.5 |
 | `very large` | 2.75 |
 
-Walkers use `adventurer_sprite_sheet_v1.1.png`. The Dummies have their own straw training dummy in
+Walkers use `adventurer_sprite_sheet_v1.1.png`, and Knights, in blue with a shield, `knight_sprite_sheet_v1.0.png`. The Dummies have their own straw training dummy in
 `dummy_sprite_sheet_v1.0.png`, so that enemies and units are easy to tell apart.
 
 Every sheet needs the same layout as `adventurer_sprite_sheet_v1.1.png`: 32 by 32

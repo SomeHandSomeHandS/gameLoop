@@ -73,14 +73,14 @@ func TestPause_RecruitingAndOrdersGoOn(t *testing.T) {
 		t.Errorf("unit is at %v, %v on its way to %v, want it on that tile", u.x, u.y, u.to)
 	}
 
-	playUntil(t, g, PhaseSecond)
+	playUntil(t, g, PhaseStandby)
 	g.start = &start
 	press(t, g, "P")
 	for !g.phases.held() {
 		g.playTick(Orders{})
 	}
 	before := len(g.units)
-	press(t, g, "Shift")
+	press(t, g, "Walker")
 	if len(g.units) != before+1 {
 		t.Error("couldn't recruit while the phase waited")
 	}
