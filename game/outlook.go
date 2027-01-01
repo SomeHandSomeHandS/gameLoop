@@ -144,7 +144,7 @@ func (g *Game) copyToMove() (*Game, map[*Entity]*Entity) {
 	player.armies, player.active = nil, nil
 	for _, army := range g.player.armies {
 		a := *army
-		a.leader, a.units = &player, copiesOf(army.units)
+		a.leader, a.units, a.behind = &player, copiesOf(army.units), units[army.behind]
 		for _, u := range a.units {
 			u.army = &a
 		}

@@ -130,19 +130,19 @@ func (u *Unit) stepOn(speed float64) {
 }
 
 // nextStep returns the direction to walk from the tile that the unit stands on. It
-// goes around tiles filled by entities that are standing still, which can mean
+// goes around tiles that are full or that an army holds, if those there stay, which can mean
 // heading for another end point. If they leave no way at all, it goes as far along
 // the route as it can. It returns false if the unit has to stay where it is.
 func (u *Unit) nextStep(route *Route) (Dir, bool) {
-	full := u.fullTiles(true)
-	// It is already here, so it doesn't matter if nobody else fits.
-	full[tileIndex(u.to)] = false
-	around := route.avoiding(full)
+	closed := u.closedTiles(true)
+	// It is already here, so it doesn't matter if nobody else can come.
+	closed[tileIndex(u.to)] = false
+	around := route.avoiding(closed)
 	dir, ok := around.Next(u.to, u.heading)
 	if !ok && around.stepsFrom(u.to) != 0 {
 		dir, ok = route.Next(u.to, u.heading)
 	}
-	return dir, ok && u.fits(u.to.Add(dirSteps[dir]))
+	return dir, ok && u.canEnter(u.to.Add(dirSteps[dir]))
 }
 
 // occupied returns both the tile that the unit is leaving and the one it is

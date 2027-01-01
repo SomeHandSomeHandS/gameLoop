@@ -58,7 +58,7 @@ func TestClick_ShowsTheArmyOnTheTile(t *testing.T) {
 	loner := NewUnit(testEntity, image.Pt(5, 5))
 	g.addUnit(unit)
 	g.addUnit(loner)
-	g.player.enlist(unit)
+	g.player.enlist(unit, CommandFollowBehind, CommandStop)
 	for _, tt := range []struct {
 		tile image.Point
 		want []string
@@ -120,8 +120,11 @@ func TestQueue_InAnyPhaseButComesInAMainPhase(t *testing.T) {
 		if len(g.units) != 2 || len(g.queue) != 0 {
 			t.Fatalf("queued in %v: got %d units and queue %v in %v, want 2 and none", p, len(g.units), g.queue, want)
 		}
-		if g.units[0].Name != "Knight" || g.units[1].Name != "Walker" || !slices.Equal(g.player.attached().units, g.units) {
-			t.Errorf("queued in %v: want the knight first, and both in the attached army", p)
+		if g.units[0].Name != "Knight" || g.units[1].Name != "Walker" || len(g.player.armies) != 1 || !slices.Equal(g.player.armies[0].units, g.units) {
+			t.Errorf("queued in %v: want the knight first, and both in one army", p)
+		}
+		if got := g.player.armies[0].command; got != CommandMarch {
+			t.Errorf("queued in %v: new army has command %v, want it to march", p, got)
 		}
 		if g.units[0].to != *g.start {
 			t.Errorf("queued in %v: new unit is on %v, want %v", p, g.units[0].to, *g.start)
@@ -208,11 +211,11 @@ func TestQueue_UndoAndShift(t *testing.T) {
 	g.playTick(Orders{newUnit: true})
 	press(t, g, "Knight")
 	g.playTick(Orders{newUnit: true})
-	if want := []string{"Walker", "Knight", "Knight"}; !slices.Equal(g.queue, want) {
+	if want := []queued{{"Walker", CommandMarch}, {"Knight", CommandMarch}, {"Knight", CommandMarch}}; !slices.Equal(g.queue, want) {
 		t.Fatalf("got queue %v, want %v", g.queue, want)
 	}
 	press(t, g, "Undo")
-	if want := []string{"Walker", "Knight"}; !slices.Equal(g.queue, want) {
+	if want := []queued{{"Walker", CommandMarch}, {"Knight", CommandMarch}}; !slices.Equal(g.queue, want) {
 		t.Errorf("got queue %v after undo, want %v", g.queue, want)
 	}
 	press(t, g, "N")
@@ -225,6 +228,7 @@ func TestQueueLine_Fits(t *testing.T) {
 	g := newTestGame(t)
 	for _, name := range append([]string{"A rather long unit name"}, g.entities.recruits...) {
 		g.queue = nil
+		g.nextNewCommand()
 		for range queueMax {
 			g.queueUnit(name)
 			if line := g.queueLine(); 5+len(line)*charWidth > g.panelCorner().X {
@@ -267,6 +271,7 @@ func TestButtons_DoWhatTheirKeysDo(t *testing.T) {
 		t.Error("the army wasn't attached")
 	}
 	playUntil(t, g, PhaseSecond)
+	press(t, g, "New:")
 	press(t, g, "Walker")
 	if got := len(army.units); got != recruited+1 {
 		t.Errorf("army has %d units, want %d", got, recruited+1)
@@ -398,6 +403,8 @@ func TestKeys(t *testing.T) {
 		"retry":      {shouldRetry, []ebiten.Key{ebiten.KeyEnter, ebiten.KeyNumpadEnter}},
 		"pause":      {shouldTogglePause, []ebiten.Key{ebiten.KeyP}},
 		"skip":       {shouldSkipPhase, []ebiten.Key{ebiten.KeyK}},
+		"reinforce":  {shouldReinforce, []ebiten.Key{ebiten.KeyF}},
+		"swap":       {shouldSwap, []ebiten.Key{ebiten.KeyG}},
 		"new unit":   {shouldRecruitNew, []ebiten.Key{ebiten.KeyShiftLeft, ebiten.KeyShiftRight}},
 	} {
 		for _, key := range tt.keys {

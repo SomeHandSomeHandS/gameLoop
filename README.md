@@ -33,6 +33,8 @@ go run ./cmd
 | T | Nothing | Attach the active army to the adventurer, or detach it, in any phase |
 | Q | Nothing | [Rotate](#positions) the active army to the left, in any phase |
 | E | Nothing | Rotate the active army to the right |
+| F | Nothing | [Reinforce](#reinforcing-and-swapping) the active army from armies next to it, or call that off, in any phase |
+| G | Nothing | [Swap](#reinforcing-and-swapping) the front unit of the active army with an army next to it, or call that off, in any phase |
 | 1 | Nothing | Active army follows behind the adventurer; the commands on 1 to 4 work in any phase |
 | 2 | Nothing | Active army follows in front of the adventurer |
 | 3 | Nothing | Active army stops |
@@ -80,8 +82,12 @@ Each kind of unit in `armyUnits` in `entities.json` has a button in the panel, w
 This works in any phase. Shift queues another of the last kind, which has a yellow line around its button. Up to 9 units
 can wait in the queue, and a new map empties it.
 
-The units come in during the main and second main phases, in the order of the queue, at the starting position that is on. They go
-straight into the attached army, or into a new one if none is attached. If the attached army is [full](#adventurers-and-armies), the unit waits there in another army.
+New units march to the end point by default. The `New` button sets what the units queued after that do instead: march, follow the adventurer, or
+stop where they come in. The line with the queue shows it behind each unit that won't march. A new map goes back to marching.
+
+The units come in during the main and second main phases, in the order of the queue, at the starting position that is on. Those who march or stop
+form an army with the other new units there that do the same, up to a [full](#adventurers-and-armies) one. Those who follow go
+straight into the attached army, or into a new one if none is attached. If the attached army is full, they stop there in another army.
 While no starting position is on, or there is no room on the
 [tile](#full-tiles) or under the [friendly cap](#friendly-cap), the queue waits. A new unit can't move until the next
 standby phase is over, and has a pale line under it until then. So one that comes in during second main moves in the next main phase, and one that
@@ -100,7 +106,7 @@ starts over at turn 1 when the map changes.
 | Standby | 180 | Have units on the map join. New units can move from the next phase on |
 | Main | 120 | All units move, armies carry out their commands, and [queued](#recruiting) ones come in. At the very end, the game finds the fights for combat |
 | Combat | 432 | The fights happen, and the battle stats show |
-| Second main | 120 | Queued units come in. Units don't move |
+| Second main | 120 | Queued units come in, and armies next to each other can [swap](#reinforcing-and-swapping) units. Units don't move otherwise |
 | End | 5 | Nothing yet |
 
 There are 60 ticks a second. The lengths are set one by one in `game/phase.go`. Keys
@@ -351,8 +357,9 @@ So a tile with the default capacity of 3 holds three medium entities, two large 
 or a single very large one. The sizes are set in `game/entity.go`.
 
 - A unit walking between two tiles takes up space on both until it arrives.
-- A unit goes around tiles filled by entities that are standing still, and to
-  another end point if the nearest one is full. If there is no other way, it goes as
+- Units don't walk onto a tile that [another army](#one-army-on-a-tile) is on, even if there is room.
+- A unit goes around tiles that it can't walk onto if those there stay, and to
+  another end point if the nearest one is taken. If there is no other way, it goes as
   close as it can and waits for room.
 - The adventurer takes up no space and can walk onto a full tile, but not onto an enemy's.
 - Entities that are already too many for a tile when a map starts stay there, but
@@ -392,8 +399,8 @@ An adventurer can have several armies, but only one can be attached to it. It ca
 units that nobody has recruited yet. They join the attached army, or start a new one if there is none.
 
 An army has to fit on a single tile, so its units can take up at most 3 [space](#full-tiles) together, such as three medium
-ones. The panel says when it is full. Units that don't fit in the attached army go into another one, which stops where it is
-until it gets an order: they join a stopped army on their own tile if that has room, or start one. The limit is `armySpace` in `game/army.go`.
+ones. The panel says when it is full. Units on the map that don't fit when they join with R go into another army, which marches on:
+they join a marching army on their own tile if that has room, or start one. The limit is `armySpace` in `game/army.go`.
 
 A blue line marks recruited units. Every map starts with new units and no army. An army that has
 lost all its units is gone.
@@ -411,6 +418,27 @@ An army that was sent to a tile stays there. If that is off the path, such as on
 path tile instead. Units that don't fit on one tile go to the closest ones. On an enemy's tile or next to one, they
 spread out on the path around that enemy army to fight it. All of this takes place in the main phase, within the
 army's speed, whenever the order was given. The rules are in `game/adventurer.go`, `game/army.go` and `game/move.go`.
+
+### One army on a tile
+
+An army never walks onto a tile that another army or its units are on, whatever its command and however much room there is.
+It waits behind them, and moves up when they go on or are defeated. Two armies that meet on a narrow path both
+stop. The same goes for units that nobody has recruited, who count as one army for this, so they still share tiles with each other.
+Only the player can have units of two armies come together, by reinforcing.
+
+### Reinforcing and swapping
+
+Both are for the active army, and for units on the tiles above, below, left and right of it. New units that can't move yet stay out of both.
+
+- F, or its button, has the army take in units from the adventurer's other armies next to it, as many as
+  [fit](#adventurers-and-armies). They go in the order of their positions, walk onto its tile, and get the last positions. This happens in the main phase,
+  and takes each of them one tile of their move. The button has a yellow line while the order waits for the main phase, or for an army to
+  get next to this one. Pressing it again calls it off.
+- G, or its button, has the units in position 1 of two armies change places, and take over each other's position. This happens in the second
+  main phase; pressed earlier, it waits for that with a yellow line, and is off if the two aren't next to each other by then. If several
+  armies are next to this one, they get a yellow outline, and a click on one picks it. To swap another unit, [rotate](#positions) it to the front first.
+
+An army that has given away all its units is gone. The rules are in `game/reinforce.go`.
 
 An army's weight is that of all its units together, without the adventurer.
 
@@ -433,8 +461,8 @@ the same time. Only units that can reach a tile next to an enemy in this main ph
 stay behind until they can move.
 
 - Following, the whole army stands on one tile, behind or in front of the adventurer. That is the next tile along the path,
-  also around corners, or a later one if others have left too little room.
-- Marching or sent to a tile, it gathers on one tile too, or on as few as it can if others are there. The whole army marches to the same end
+  also around corners, or a later one if another army is there.
+- Marching or sent to a tile, it gathers on one tile too, as close as it can get if another army is there. The whole army marches to the same end
   point.
 
 Units never leave the sprite path, whatever the command. If the adventurer does, the army gathers on the path tile

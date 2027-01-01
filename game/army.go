@@ -65,7 +65,15 @@ type Army struct {
 
 	// settled is whether the army had nowhere left to go when it last could move.
 	settled bool
-	plan    *plan
+	// behind is a unit of another army that this one waits for to go on, or nil.
+	behind *Unit
+	plan   *plan
+
+	// reinforcing is whether the army takes in units from armies next to it in the main phase, and
+	// reinforced whether any have come in this one.
+	reinforcing, reinforced bool
+	// swapWith is the army to swap the front unit with in the second main phase, or nil.
+	swapWith *Army
 }
 
 // attached reports whether the army follows its adventurer or is catching up with it.
@@ -249,12 +257,12 @@ func (a *Army) battlePosts(crowd *Crowd, foes []*Enemy, path *Route) map[*Unit]i
 	var coming [tilesPerLayer]float64
 	for _, u := range a.units {
 		ways := u.around(path)
-		there := crowd.used(&u.Entity, true)
+		there, closed := crowd.used(&u.Entity, true), u.closedTiles(true)
 		best, bestSteps := -1, 0
 		for i := range tilesPerLayer {
 			p := tileAt(i)
 			steps := ways.stepsFrom(p)
-			if steps == unreachable || float64(steps) > u.tilesLeft ||
+			if steps == unreachable || float64(steps) > u.tilesLeft || closed[i] && p != u.to ||
 				there[i]+coming[i]+u.Size.space() > crowd.board.tiles[i].Capacity ||
 				!slices.ContainsFunc(foes, func(e *Enemy) bool { return e.touches(p) }) {
 				continue
@@ -275,9 +283,10 @@ func (a *Army) battlePosts(crowd *Crowd, foes []*Enemy, path *Route) map[*Unit]i
 	return posts
 }
 
-// around returns the ways from the unit's tile along path, going around full tiles.
+// around returns the ways from the unit's tile along path, going around tiles that are full or that
+// another army holds.
 func (u *Unit) around(path *Route) *Route {
-	full := u.fullTiles(true)
-	full[tileIndex(u.to)] = false
-	return path.avoiding(full).To(u.to)
+	closed := u.closedTiles(true)
+	closed[tileIndex(u.to)] = false
+	return path.avoiding(closed).To(u.to)
 }
