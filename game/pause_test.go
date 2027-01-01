@@ -80,7 +80,7 @@ func TestPause_RecruitingAndOrdersGoOn(t *testing.T) {
 		g.playTick(Orders{})
 	}
 	before := len(g.units)
-	press(t, g, "Shift")
+	press(t, g, "Walker")
 	if len(g.units) != before+1 {
 		t.Error("couldn't recruit while the phase waited")
 	}

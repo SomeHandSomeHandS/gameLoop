@@ -29,10 +29,14 @@ const (
 	tileTop    = 87
 	battleTop  = 131
 	recruitTop = 197
-	buttonsTop = 211
+	unitsTop   = 211
+	buttonsTop = unitsTop + buttonHeight + buttonGap
 
 	buttonHeight = 13
 	buttonGap    = 2
+
+	// queueHeight is how high the line with the queue below the map is.
+	queueHeight = buttonHeight + buttonGap
 
 	// The button to attach or detach the active army is to the right of the army's second line.
 	attachWidth = 62
@@ -52,7 +56,7 @@ const (
 	pauseTop   = phaseTop + panelLine + 1
 )
 
-// button is a part of the panel to click. Each one does the same as its key.
+// button is a part of the panel to click. Those with a key in their label do the same as the key.
 type button struct {
 	label string
 	// labelNow replaces label, if it isn't nil, with one that is no longer.
@@ -66,15 +70,31 @@ type button struct {
 	chosen func(g *Game) bool
 }
 
-var buttons = newButtons()
-
-func newButtons() []button {
+// newButtons returns all the buttons, with one for each kind of unit to recruit.
+func newButtons(recruits []string) []button {
+	var units []button
+	for _, name := range recruits {
+		units = append(units, button{
+			// Every button has room for the longest count.
+			label: fmt.Sprintf("%s x%d", name, queueMax),
+			labelNow: func(g *Game) string {
+				if n := g.queued(name); n > 0 {
+					return fmt.Sprintf("%s x%d", name, n)
+				}
+				return name
+			},
+			press:   func(g *Game, _ *Orders) { g.queueUnit(name) },
+			enabled: func(g *Game) bool { return len(g.queue) < queueMax },
+			// This is the one that Shift queues.
+			chosen: func(g *Game) bool { return g.pick == name },
+		})
+	}
+	units = append(units, button{
+		label:   "Undo",
+		press:   func(g *Game, _ *Orders) { g.unqueue() },
+		enabled: func(g *Game) bool { return len(g.queue) > 0 },
+	})
 	top := []button{
-		{
-			label:   "Shift New unit",
-			press:   func(_ *Game, o *Orders) { o.newUnit = true },
-			enabled: func(g *Game) bool { _, ok := g.canRecruitNew(); return ok },
-		},
 		{
 			label:   "R Join army",
 			press:   func(_ *Game, o *Orders) { o.recruit = true },
@@ -149,7 +169,12 @@ func newButtons() []button {
 		press:   func(_ *Game, o *Orders) { o.skip = true },
 		enabled: func(*Game) bool { return true },
 	}
-	return append(append(buttonRow(buttonsTop, top), attach, left, right, pause, skip), buttonRow(buttonsTop+buttonHeight+buttonGap, bottom)...)
+	return slices.Concat(
+		buttonRow(unitsTop, units),
+		buttonRow(buttonsTop, top),
+		buttonRow(buttonsTop+buttonHeight+buttonGap, bottom),
+		[]button{attach, left, right, pause, skip},
+	)
 }
 
 // buttonRow places buttons next to each other, as wide as the panel together. The space that
@@ -171,7 +196,7 @@ func buttonRow(top int, row []button) []button {
 // click handles a left click at p. In the panel it presses the button there. On the map it
 // selects the tile and the army there, and turns a starting position on or off.
 func (g *Game) click(p image.Point, o *Orders) {
-	for _, b := range buttons {
+	for _, b := range g.buttons {
 		if p.In(b.area) && b.enabled(g) {
 			b.press(g, o)
 		}
@@ -215,9 +240,13 @@ func (g *Game) armyLines() []string {
 	return append(g.player.active.lines(g.route), g.player.active.roster()...)
 }
 
-// drawPanel shows the phase, the active army, the selected tile, the battle stats and the buttons.
+// drawPanel shows the phase, the active army, the selected tile, the battle stats and the buttons,
+// and the queue below the map.
 func (g *Game) drawPanel(screen *ebiten.Image) {
-	vector.FillRect(screen, boardWidth, 0, panelWidth, screenHeight, color.RGBA{R: 24, G: 26, B: 38, A: 255}, false)
+	background := color.RGBA{R: 24, G: 26, B: 38, A: 255}
+	vector.FillRect(screen, boardWidth, 0, panelWidth, screenHeight, background, false)
+	vector.FillRect(screen, 0, boardHeight, boardWidth, queueHeight, background, false)
+	ebitenutil.DebugPrintAt(screen, g.queueLine(), 5, boardHeight-1)
 
 	printLines(screen, phaseTop, g.phaseLines())
 	const barWidth = panelWidth - 2*(panelLeft-boardWidth)
@@ -233,9 +262,9 @@ func (g *Game) drawPanel(screen *ebiten.Image) {
 		printLines(screen, battleTop, helpLines)
 	}
 
-	message, _ := g.canRecruitNew()
+	message, _ := g.nextRecruit()
 	printLines(screen, recruitTop, []string{message})
-	for _, b := range buttons {
+	for _, b := range g.buttons {
 		b.draw(screen, g)
 	}
 }

@@ -56,6 +56,13 @@ type Game struct {
 	// start is the active starting position, where new units come in, or nil.
 	start *image.Point
 
+	// queue has the names of the units to recruit, the first one next.
+	queue []string
+	// pick is the unit that was last queued, which Shift queues again.
+	pick string
+	// buttons are all the buttons in the panel.
+	buttons []button
+
 	mode          Mode
 	gameOverCount int
 
@@ -68,11 +75,11 @@ type Game struct {
 var tilesImage *ebiten.Image
 
 const (
-	// The map is on the left of the screen, and the panel on the right.
+	// The map is on the left of the screen with the queue below it, and the panel on the right.
 	boardWidth   = 240
 	boardHeight  = 240
 	screenWidth  = boardWidth + panelWidth
-	screenHeight = boardHeight
+	screenHeight = boardHeight + queueHeight
 
 	// The adventurer starts in the middle of a path tile below the house.
 	playerStartX = 7*tileSize + unitOffsetX
@@ -129,6 +136,9 @@ func NewGame() (*Game, error) {
 		}
 	}
 
+	g.pick = g.entities.recruits[0]
+	g.buttons = newButtons(g.entities.recruits)
+
 	g.player = NewAdventurer(g.entities.adventurers[playerAdventurer], playerStartX, playerStartY)
 	g.startLevel()
 
@@ -157,6 +167,7 @@ func (g *Game) startLevel() {
 	g.battle = nil
 	g.skirmishes, g.ordered = nil, nil
 	g.selected, g.start = nil, nil
+	g.queue = nil
 	g.player.recovery = 0
 	g.crowd = NewCrowd(g.levels.current.board, g.player, nil)
 	g.units = nil
@@ -341,7 +352,10 @@ func (g *Game) playPhaseTick(o Orders) {
 		}
 	}
 	if o.newUnit {
-		g.recruitNew()
+		g.queueUnit(g.pick)
+	}
+	if g.phases.current.recruits() {
+		g.recruitQueued()
 	}
 	if g.phases.current == PhaseMain && g.phases.ending() {
 		g.battle = nil
