@@ -511,7 +511,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 
 	g.drawPursuit(screen)
-	drawClinks(screen, g.crowd.members)
+	drawHitWords(screen, g.crowd.members)
 	g.drawPanel(screen)
 	if g.mode == ModeDefeat {
 		ebitenutil.DebugPrintAt(screen, g.player.Name+" has fallen.\nPress Enter to try again.", 45, 100)

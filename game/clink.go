@@ -7,8 +7,11 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// clinkDuration is how many ticks the clink shows for.
-const clinkDuration = 30
+// clinkDuration and critDuration are how many ticks the clink and the crit show for.
+const (
+	clinkDuration = 30
+	critDuration  = 30
+)
 
 // clinkArt says "*clink*", one character for each pixel.
 var clinkArt = [...]string{
@@ -19,13 +22,27 @@ var clinkArt = [...]string{
 	".....##.###.#.#..#.#.#.....",
 }
 
-var clinkImage = newClinkImage()
+// critArt says "*crit*", in taller letters than the clink.
+var critArt = [...]string{
+	".....###.###..###.###....",
+	"#.#.#....#..#..#...#..#.#",
+	".#..#....#..#..#...#...#.",
+	"#.#.#....###...#...#..#.#",
+	"....#....#.#...#...#.....",
+	"....#....#..#..#...#.....",
+	".....###.#..#.###..#.....",
+}
 
-// newClinkImage draws clinkArt with a dark outline, to stand out from any background.
-func newClinkImage() *ebiten.Image {
-	img := image.NewRGBA(image.Rect(0, 0, len(clinkArt[0])+2, len(clinkArt)+2))
+var (
+	clinkImage = newWordImage(clinkArt[:], color.RGBA{R: 255, G: 240, B: 140, A: 255})
+	critImage  = newWordImage(critArt[:], color.RGBA{R: 255, G: 130, B: 40, A: 255})
+)
+
+// newWordImage draws art with a dark outline, to stand out from any background.
+func newWordImage(art []string, fill color.Color) *ebiten.Image {
+	img := image.NewRGBA(image.Rect(0, 0, len(art[0])+2, len(art)+2))
 	draw := func(c color.Color, spread int) {
-		for y, row := range clinkArt {
+		for y, row := range art {
 			for x, pixel := range row {
 				if pixel != '#' {
 					continue
@@ -39,41 +56,53 @@ func newClinkImage() *ebiten.Image {
 		}
 	}
 	draw(color.RGBA{R: 30, G: 30, B: 50, A: 255}, 1)
-	draw(color.RGBA{R: 255, G: 240, B: 140, A: 255}, 0)
+	draw(fill, 0)
 	return ebiten.NewImageFromImage(img)
 }
 
-// clinkSpots returns where to draw the clinks, above the health bars of those whose armor
-// just stopped a hit. Where some would overlap, the later ones go higher.
-func clinkSpots(members []occupant) []image.Rectangle {
-	size := clinkImage.Bounds().Size()
-	var spots []image.Rectangle
-	for _, m := range members {
-		e := m.entity()
-		if e.scene.clinkTicks == 0 {
-			continue
-		}
+// hitWord is a clink or a crit, and where to draw it.
+type hitWord struct {
+	image *ebiten.Image
+	spot  image.Rectangle
+}
+
+// hitWords returns the clinks and crits to draw, above the health bars of those who were just
+// hit. Where some would overlap, the later ones go higher, such as a crit that the armor stopped.
+func hitWords(members []occupant) []hitWord {
+	var words []hitWord
+	add := func(e *Entity, img *ebiten.Image) {
+		size := img.Bounds().Size()
 		x, _ := e.drawnFeet()
 		corner := image.Pt(int(x)-size.X/2, int(e.healthBarTop())-size.Y-1)
-		// The clinks at the edges stay on the screen.
+		// The words at the edges stay on the screen.
 		corner.X = min(max(corner.X, 0), boardWidth-size.X)
 		spot := image.Rectangle{Min: corner, Max: corner.Add(size)}
-		for i := 0; i < len(spots); i++ {
-			if spots[i].Overlaps(spot) {
-				spot = spot.Sub(image.Pt(0, spot.Max.Y-spots[i].Min.Y))
+		for i := 0; i < len(words); i++ {
+			if words[i].spot.Overlaps(spot) {
+				spot = spot.Sub(image.Pt(0, spot.Max.Y-words[i].spot.Min.Y))
 				i = -1
 			}
 		}
-		spots = append(spots, spot)
+		words = append(words, hitWord{img, spot})
 	}
-	return spots
+	for _, m := range members {
+		e := m.entity()
+		if e.scene.clinkTicks > 0 {
+			add(e, clinkImage)
+		}
+		if e.scene.critTicks > 0 {
+			add(e, critImage)
+		}
+	}
+	return words
 }
 
-// drawClinks shows a clink above everyone whose armor just stopped a hit.
-func drawClinks(screen *ebiten.Image, members []occupant) {
-	for _, spot := range clinkSpots(members) {
+// drawHitWords shows a clink above everyone whose armor just stopped a hit, and a crit above
+// everyone who was just hit with the highest strength roll or above.
+func drawHitWords(screen *ebiten.Image, members []occupant) {
+	for _, w := range hitWords(members) {
 		op := &ebiten.DrawImageOptions{}
-		op.GeoM.Translate(float64(spot.Min.X), float64(spot.Min.Y))
-		screen.DrawImage(clinkImage, op)
+		op.GeoM.Translate(float64(w.spot.Min.X), float64(w.spot.Min.Y))
+		screen.DrawImage(w.image, op)
 	}
 }

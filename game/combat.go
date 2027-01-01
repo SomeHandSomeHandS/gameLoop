@@ -88,9 +88,12 @@ func (roll roller) hits(attacker, target Stats) bool {
 }
 
 // damage rolls for how much health a hit takes from target. It is 0 if the armor stops
-// it. Strength always counts for at least 1.
-func (roll roller) damage(attacker, target Stats) int {
-	return max(0, roll(1, max(1, attacker.Strength))-roll(0, target.Armor))
+// it. Strength always counts for at least 1. crit is whether the strength roll was the
+// highest of the attacker or above it, whatever the armor does.
+func (roll roller) damage(attacker, target Stats) (damage int, crit bool) {
+	highest := max(1, attacker.Strength)
+	strength := roll(1, highest)
+	return max(0, strength-roll(0, target.Armor)), strength >= highest
 }
 
 // standing returns the enemies that have health left.

@@ -4,6 +4,8 @@ import (
 	"image"
 	"slices"
 	"testing"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 func TestAttackSpeed_Attacks(t *testing.T) {
@@ -82,14 +84,18 @@ func TestRoller_Hits(t *testing.T) {
 }
 
 func TestRoller_Damage(t *testing.T) {
-	for _, tt := range []struct{ strength, armor, want int }{{5, 0, 5}, {5, 3, 2}, {3, 3, 0}, {1, 7, 0}} {
+	for _, tt := range []struct{ strength, armor, want int }{{5, 0, 5}, {5, 3, 2}, {5, 6, 0}, {4, 0, 4}, {6, 0, 6}, {3, 3, 0}, {1, 7, 0}} {
 		roll := rolls(t, map[int]int{5: 1}, map[int]int{5: tt.strength, 7: tt.armor})
 		// Attack and defense don't matter.
-		if got := roll.damage(Stats{Strength: 5, Attack: 99}, Stats{Armor: 7, Defense: 98}); got != tt.want {
+		got, crit := roll.damage(Stats{Strength: 5, Attack: 99}, Stats{Armor: 7, Defense: 98})
+		if got != tt.want {
 			t.Errorf("strength %d against armor %d does %d, want %d", tt.strength, tt.armor, got, tt.want)
 		}
+		if want := tt.strength >= 5; crit != want {
+			t.Errorf("strength %d of 5 is a crit: %v, want %v", tt.strength, crit, want)
+		}
 	}
-	if got := roller(randomRoll).damage(Stats{}, Stats{}); got != 1 {
+	if got, _ := roller(randomRoll).damage(Stats{}, Stats{}); got != 1 {
 		t.Errorf("no strength does %d, want 1", got)
 	}
 }
@@ -136,7 +142,7 @@ func TestClink_OnlyWhenArmorStopsAHit(t *testing.T) {
 		shown := 0
 		for tick := range phases[PhaseCombat].ticks {
 			playTick()
-			if spots := clinkSpots([]occupant{a, enemy}); len(spots) > 0 {
+			if enemy.scene.clinkTicks > 0 {
 				shown++
 				if tick < attackTicks || enemy.anim == hurtAnimation || a.scene.clinkTicks > 0 {
 					t.Fatalf("%s: clink at the wrong time or place", name)
@@ -164,20 +170,69 @@ func TestClink_NotForHitsOnTheFallen(t *testing.T) {
 	}
 }
 
-func TestClinkSpots_DontOverlap(t *testing.T) {
+func TestCrit_OnlyForHitsWithTheHighestStrength(t *testing.T) {
+	// The adventurer attacks once, with a strength of up to 5.
+	for name, tt := range map[string]struct {
+		strength, defense, armor int
+		want                     []*ebiten.Image
+	}{
+		"highest":            {5, 0, 0, []*ebiten.Image{critImage}},
+		"one less":           {4, 0, 0, nil},
+		"blocked":            {5, 1, 0, nil},
+		"stopped by armor":   {5, 0, 7, []*ebiten.Image{clinkImage, critImage}},
+		"one less and armor": {4, 0, 7, []*ebiten.Image{clinkImage}},
+	} {
+		a := adventurerOn(image.Pt(5, 5))
+		a.Entity.Stats = fighter(5, 0).Stats
+		a.Health = 100
+		enemy := testEnemies(100, image.Pt(6, 5))[0]
+		enemy.Defense, enemy.Armor = tt.defense, tt.armor
+		roll := func(low, high int) int {
+			if low == 1 && high == 5 {
+				return tt.strength
+			}
+			return high
+		}
+		// The enemy hits back, so only what is above the enemy counts.
+		playTick := liveFight(newBattle(1, roll, a, nil, []*Enemy{enemy}), a, enemy)
+		shown := 0
+		for tick := range phases[PhaseCombat].ticks {
+			playTick()
+			var got []*ebiten.Image
+			for _, w := range hitWords([]occupant{enemy}) {
+				got = append(got, w.image)
+			}
+			if len(got) == 0 {
+				continue
+			}
+			shown++
+			if tick < attackTicks || !slices.Equal(got, tt.want) {
+				t.Fatalf("%s: wrong words in tick %d", name, tick)
+			}
+		}
+		if want := map[bool]int{true: critDuration}[len(tt.want) > 0]; shown != want {
+			t.Errorf("%s: shows for %d ticks, want %d", name, shown, want)
+		}
+	}
+}
+
+func TestHitWords_DontOverlap(t *testing.T) {
 	var members []occupant
 	for _, e := range testEnemies(10, image.Pt(5, 5), image.Pt(6, 5), image.Pt(6, 5), image.Pt(7, 5), image.Pt(0, 5), image.Pt(14, 5)) {
-		e.scene.clinkTicks = 1
+		e.scene.clinkTicks, e.scene.critTicks = 1, 1
 		members = append(members, e)
 	}
-	spots := clinkSpots(members)
-	for i, spot := range spots {
-		if !spot.In(image.Rect(0, 0, boardWidth, boardHeight)) {
-			t.Errorf("clink %d is off the screen at %v", i, spot)
+	words := hitWords(members)
+	if len(words) != 2*len(members) {
+		t.Errorf("got %d words, want a clink and a crit each", len(words))
+	}
+	for i, w := range words {
+		if !w.spot.In(image.Rect(0, 0, boardWidth, boardHeight)) {
+			t.Errorf("word %d is off the screen at %v", i, w.spot)
 		}
-		for _, other := range spots[:i] {
-			if spot.Overlaps(other) {
-				t.Errorf("clinks at %v and %v overlap", spot, other)
+		for _, other := range words[:i] {
+			if w.spot.Overlaps(other.spot) {
+				t.Errorf("words at %v and %v overlap", w.spot, other.spot)
 			}
 		}
 	}
