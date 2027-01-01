@@ -281,6 +281,7 @@ func (g *Game) drawPanelParts(screen *ebiten.Image) {
 
 	printLines(screen, armyTop, g.armyLines())
 	printLines(screen, tileTop, g.selectedLines())
+	g.drawPanelOutlook(screen)
 	if b := g.shownBattle(); b != nil {
 		printLines(screen, battleTop, b.lines())
 	} else {

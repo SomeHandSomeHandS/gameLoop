@@ -99,12 +99,13 @@ var (
 	cutOffImage     = newSignImage(cutOffArt, color.RGBA{R: 215, G: 35, B: 35, A: 255}, color.RGBA{R: 255, G: 255, B: 255, A: 255})
 )
 
-// newSignImage draws art. Fill outside the outline is left out.
+// newSignImage draws art. Fill outside the outline is left out, and so are spaces.
 func newSignImage(art []string, fill, symbol color.Color) *ebiten.Image {
 	img := image.NewRGBA(image.Rect(0, 0, len(art[0]), len(art)))
 	for y, row := range art {
 		for x, pixel := range row {
 			switch {
+			case pixel == ' ':
 			case pixel == 'o':
 				img.Set(x, y, color.RGBA{R: 30, G: 30, B: 50, A: 255})
 			case pixel == '#':
