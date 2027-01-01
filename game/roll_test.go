@@ -7,7 +7,7 @@ import (
 )
 
 func TestAttackSpeed_Attacks(t *testing.T) {
-	for name, want := range map[string]int{"fast": 14, "normal": 9, "slow": 5} {
+	for name, want := range map[string]int{"fast": 12, "normal": 8, "slow": 4} {
 		var speed AttackSpeed
 		if err := speed.UnmarshalText([]byte(name)); err != nil {
 			t.Fatal(err)
@@ -36,9 +36,9 @@ func rolls(t *testing.T, low map[int]int, results map[int]int) roller {
 
 func TestAttackSpeed_SpreadOverCombat(t *testing.T) {
 	for speed, want := range map[AttackSpeed][]int{
-		AttackSlow:   {0, 12, 24, 36, 48},
-		AttackNormal: {0, 6, 12, 18, 24, 30, 36, 42, 48},
-		AttackFast:   {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52},
+		AttackSlow:   {0, 12, 24, 36},
+		AttackNormal: {0, 6, 12, 18, 24, 30, 36, 42},
+		AttackFast:   {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44},
 	} {
 		var steps []int
 		for step := range combatSteps {
@@ -113,8 +113,8 @@ func TestFight_BlockedAttacksDoNoDamage(t *testing.T) {
 	enemy := testEnemies(100, image.Pt(6, 5))[0]
 	enemy.Defense = 1
 	_, b := fightNow(a, nil, []*Enemy{enemy})
-	if enemy.hurt != 0 || b.army.strikes != 9 || b.army.hits != 0 || b.army.damage != 0 {
-		t.Errorf("enemy lost %d to %+v, want 9 blocked attacks", enemy.hurt, b.army)
+	if enemy.hurt != 0 || b.army.strikes != 8 || b.army.hits != 0 || b.army.damage != 0 {
+		t.Errorf("enemy lost %d to %+v, want 8 blocked attacks", enemy.hurt, b.army)
 	}
 	// The enemy still hits, as the adventurer has no defense.
 	if a.hurt != 1 || b.enemies.hits != 1 {
@@ -189,10 +189,10 @@ func TestFight_NextOpponentOnceTheirsFalls(t *testing.T) {
 		name              string
 		health, wantHurts []int
 	}{
-		{"nobody falls", []int{1000, 1000, 1000}, []int{90, 90, 90}},
-		{"first falls", []int{10, 1000, 1000}, []int{10, 170, 90}},
-		{"tie goes to the lower one", []int{1000, 10, 1000}, []int{170, 10, 90}},
-		{"closest one falls too", []int{10, 20, 1000}, []int{10, 20, 230}},
+		{"nobody falls", []int{1000, 1000, 1000}, []int{80, 80, 80}},
+		{"first falls", []int{10, 1000, 1000}, []int{10, 150, 80}},
+		{"tie goes to the lower one", []int{1000, 10, 1000}, []int{150, 10, 80}},
+		{"closest one falls too", []int{10, 20, 1000}, []int{10, 20, 200}},
 		{"nobody left", []int{10, 10, 10}, []int{10, 10, 10}},
 	} {
 		units := armyOn(10, image.Pt(5, 5), image.Pt(5, 5), image.Pt(5, 5))
@@ -225,13 +225,13 @@ func TestFight_FallenStopAttacking(t *testing.T) {
 }
 
 func TestBattle_FightsShareTheAttacks(t *testing.T) {
-	// Nine attacks go to the first and the second enemy in turn, starting with the first.
+	// Eight attacks go to the first and the second enemy in turn.
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(10, 0).Stats
 	a.Health, a.AttackSpeed = 100, AttackNormal
 	enemies := loneEnemies(100, image.Pt(4, 5), image.Pt(6, 5))
 	fightNow(a, nil, enemies)
-	if got := hurts(enemies); !slices.Equal(got, []int{50, 40}) {
-		t.Errorf("enemies lost %v, want 50 and 40", got)
+	if got := hurts(enemies); !slices.Equal(got, []int{40, 40}) {
+		t.Errorf("enemies lost %v, want 40 each", got)
 	}
 }

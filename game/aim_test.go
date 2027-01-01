@@ -289,9 +289,9 @@ func TestBattle_AdventurerWalksAway(t *testing.T) {
 	for g.phases.current == PhaseCombat {
 		g.playTick(Orders{dir: DirLeft, walking: true})
 	}
-	// The other 13 attacks go to the unit.
-	if g.player.hurt != 1 || unit.hurt != 13 {
-		t.Errorf("adventurer lost %d and the unit %d, want 1 and 13", g.player.hurt, unit.hurt)
+	// The other 11 attacks go to the unit.
+	if g.player.hurt != 1 || unit.hurt != 11 {
+		t.Errorf("adventurer lost %d and the unit %d, want 1 and 11", g.player.hurt, unit.hurt)
 	}
 }
 

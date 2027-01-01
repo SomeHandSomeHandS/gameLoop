@@ -27,16 +27,16 @@ var phases = [...]struct {
 	// phase leaves no time to use up everyone's tiles.
 	PhaseMain: {"Main", 120},
 	// The last part is for those who fall at the end.
-	PhaseCombat: {"Combat", combatSteps*stepTicks + 64},
+	PhaseCombat: {"Combat", combatSteps*stepTicks + 48},
 	// This is the second main phase, for recruiting. Units don't move in it.
 	PhaseSecond: {"Second main", 120},
 	PhaseEnd:    {"End", 5},
 }
 
 const (
-	// combatSteps is how many steps the combat phase has for attacks. It is enough for 9 at
+	// combatSteps is how many steps the combat phase has for attacks. It is enough for 8 at
 	// normal attack speed.
-	combatSteps = 54
+	combatSteps = 48
 	// stepTicks is how many ticks one of them takes. The fastest entities have to be able to
 	// attack and flinch before their next attack.
 	stepTicks = 8

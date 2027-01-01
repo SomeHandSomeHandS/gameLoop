@@ -103,7 +103,7 @@ const (
 )
 
 // attackSpeeds gives each AttackSpeed its name in the entities file, and how many
-// steps of combat it takes from one attack to the next.
+// steps of combat it takes from one attack to the next. Those have to divide combatSteps evenly.
 var attackSpeeds = map[AttackSpeed]struct {
 	name  string
 	every int
@@ -131,11 +131,9 @@ func (s *AttackSpeed) UnmarshalText(text []byte) error {
 	return fmt.Errorf("unknown attack speed %q", text)
 }
 
-// attacks is how many attacks this speed allows in one combat phase. The first one is in the
-// first step, so a last pause that doesn't fit completely still has an attack before it.
+// attacks is how many attacks this speed allows in one combat phase.
 func (s AttackSpeed) attacks() int {
-	every := attackSpeeds[s].every
-	return (combatSteps + every - 1) / every
+	return combatSteps / attackSpeeds[s].every
 }
 
 // pause is how many ticks someone with this speed takes from one attack to the next.

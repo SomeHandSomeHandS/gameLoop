@@ -72,7 +72,7 @@ func TestScene_AttackThenReact(t *testing.T) {
 }
 
 func TestScene_EveryAttackInStep(t *testing.T) {
-	// The adventurer attacks nine times and the enemy once. The second attack is blocked.
+	// The adventurer attacks eight times and the enemy once. The second attack is blocked.
 	a := adventurerOn(image.Pt(5, 5))
 	a.Entity.Stats = fighter(10, 1).Stats
 	a.Health, a.AttackSpeed = 100, AttackNormal
@@ -157,7 +157,10 @@ func TestScene_FitsInCombat(t *testing.T) {
 			t.Errorf("an attack takes %d ticks and another %d", attack.ticks(), attackTicks)
 		}
 	}
-	for speed := range attackSpeeds {
+	for speed, info := range attackSpeeds {
+		if combatSteps%info.every != 0 {
+			t.Errorf("%v: attacks every %d steps don't fit evenly in %d", speed, info.every, combatSteps)
+		}
 		between := speed.pause()
 		if attackTicks+hurtAnimation.ticks() > between {
 			t.Errorf("%v: attacking and flinching takes longer than the %d ticks between attacks", speed, between)
